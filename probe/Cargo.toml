@@ -1,0 +1,19 @@
+[package]
+name = "probe"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+
+[target.'cfg(target_os = "linux")'.dependencies]
+ashpd = { version = "0.14.3", features = ["screenshot", "screencast", "global_shortcuts", "remote_desktop"] }
+futures-util = "0.3.34"
+libc = "0.2.192"
+tokio = { version = "1.55.1", features = ["macros", "rt-multi-thread", "time", "process"] }
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+device_query = "4.0.1"
+enigo = "0.6.1"
+global-hotkey = "0.11.0"
+tao = "0.38.0"
+xcap = "0.11.0"

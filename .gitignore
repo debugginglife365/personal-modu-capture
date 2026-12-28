@@ -5,3 +5,4 @@ dist/
 .env
 *.onnx
 docs/*.png
+probe/result.txt
