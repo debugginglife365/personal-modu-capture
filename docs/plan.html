@@ -1,0 +1,77 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>모두의 캡쳐 기획서 v2</title>
+<style>
+:root{--bg:#f6f7f9;--paper:#fff;--ink:#1c222b;--sub:#5d6775;--line:#dde1e8;--acc:#2563eb;--on:#fff;--warn:#b45309}
+[data-theme=dark]{--bg:#12151a;--paper:#1b1f27;--ink:#e7eaf0;--sub:#9aa4b3;--line:#303642;--acc:#6ea8fe;--on:#10131a;--warn:#f0b35b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 system-ui,"Noto Sans KR",sans-serif}
+main{max-width:920px;margin:0 auto;padding:24px 18px 60px}h1{font-size:25px;margin:0 0 4px}h2{font-size:18px;margin:34px 0 10px}
+.sub{color:var(--sub)}table{width:100%;border-collapse:collapse;background:var(--paper)}th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+button.t{float:right;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 12px;cursor:pointer}
+.win{background:var(--paper);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:10px 0}
+.bar{display:flex;flex-wrap:wrap;gap:6px;padding:8px;border-bottom:1px solid var(--line)}
+.k{border:1px solid var(--line);border-radius:6px;padding:2px 9px;font-size:13px}.k.on{background:var(--acc);color:var(--on);border-color:var(--acc)}
+.body{display:flex;flex-wrap:wrap}.canvas{flex:1 1 380px;padding:22px;position:relative}.side{flex:0 1 230px;border-left:1px solid var(--line);padding:12px}
+.doc{border:1px dashed var(--line);border-radius:8px;padding:16px}.mask{display:inline-block;background:var(--ink);border-radius:3px;height:1em;vertical-align:middle;width:110px}
+.tag{font-size:11px;color:var(--warn);border:1px solid var(--warn);border-radius:4px;padding:0 4px;margin-left:5px}
+.row{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:4px 0;font-size:13px}
+.sel{border:2px solid var(--acc);padding:30px;text-align:center;border-radius:2px;margin:18px}
+.tl{height:22px;border:1px solid var(--line);border-radius:4px;margin:6px 0;position:relative}.tl i{position:absolute;top:0;bottom:0;background:var(--acc);opacity:.55}
+</style></head><body><main>
+<button class="t" onclick="const r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'':'dark'">다크/라이트</button>
+<h1>모두의 캡쳐 기획서 v2</h1>
+<div class="sub">2026-12-28 · Windows, macOS, Ubuntu용 오픈소스 캡처·녹화 앱 · 참고: macshot(sw33tLie, GPL-3.0, macOS 전용)</div>
+
+<h2>1. 정해진 것</h2>
+<table><tr><th>범위</th><td>Macshot 기능 전체</td></tr><tr><th>사용</th><td>개인용 + 공개 배포</td></tr><tr><th>저장소</th><td>처음부터 public</td></tr><tr><th>출시</th><td>전부 완성한 뒤 1.0 (중간에는 시험판만)</td></tr></table>
+
+<h2>2. 차별점</h2>
+<p>세 OS를 한 앱으로, <b>한국어 개인정보를 기기 안에서 자동으로 가립니다.</b> eSearch(캡처·OCR·스크롤·녹화), Flameshot(캡처·주석), Recordly(자동 줌 편집)가 이미 있으므로 이 부분이 새 앱을 만드는 이유입니다.</p>
+
+<h2>3. 기능 목록</h2>
+<table><tr><th>묶음</th><th>내용</th></tr>
+<tr><td>캡처</td><td>영역·창·전체, 지연, 다중 모니터, 직전 영역(R), 빠른 복사, 스크롤(자동), 파일명 규칙·날짜 폴더</td></tr>
+<tr><td>편집</td><td>화살표, 도형, 글자, 펜, 형광펜, 번호, 스티커, 돋보기, 자, 색 추출, 하이라이트, 색 반전, 보정, 자르기, 여러 캡처 합치기, 배경 꾸미기, 배경 제거</td></tr>
+<tr><td>가림</td><td>주민등록번호, 전화(한국식 포함), 계좌, 카드, 이메일, API 키, 얼굴·사람. 모자이크·블러·단색·지우기, 글자만 가림</td></tr>
+<tr><td>글자</td><td>OCR 복사(한·영), 번역, QR·바코드</td></tr>
+<tr><td>관리</td><td>핀(항상 위), 히스토리(주석 다시 편집), 떠 있는 미리보기</td></tr>
+<tr><td>녹화</td><td>MP4(최대 120fps)·GIF, 시스템음·마이크, 클릭·키 입력 표시, 카메라, 자막</td></tr>
+<tr><td>녹화 편집</td><td>자동 줌, 커서 효과, 배경·여백, 타임라인(자르기·배속·정지·블러·제목)</td></tr>
+<tr><td>공유</td><td>Google Drive, imgbb, S3 호환 업로드 (기본 꺼짐)</td></tr></table>
+
+<h2>4. 화면 시안</h2>
+<b>가. 영역 선택</b>
+<div class="win"><div class="sel">드래그로 영역 선택 · 840 × 420<br><span class="sub">R 직전 영역 · Tab 창 맞춤 · F 전체 · Esc 취소</span></div></div>
+<b>나. 편집기와 자동 가림</b>
+<div class="win"><div class="bar"><span class="k">선택</span><span class="k">화살표</span><span class="k">도형</span><span class="k">글자</span><span class="k">번호</span><span class="k">형광펜</span><span class="k on">가림</span><span class="k">OCR</span><span class="k">핀</span><span class="k">저장</span><span class="k on">복사</span></div>
+<div class="body"><div class="canvas"><div class="doc"><b>고객 정보 (가짜 예시)</b><br>이름: 홍길동<br>주민번호: <span class="mask"></span><br>전화: <span class="mask"></span><br>계좌: <span class="mask"></span><br>메모: 내일 다시 연락</div></div>
+<div class="side"><b>찾은 항목 3</b><div class="row"><span>☑ 주민번호</span><span>1</span></div><div class="row"><span>☑ 전화번호</span><span>1</span></div><div class="row"><span>☑ 계좌번호</span><span>1</span></div><div class="row"><span>☐ 이름</span><span class="tag">직접 선택</span></div><p class="sub" style="font-size:12px">방식: 단색(복원 불가)<br>자동 인식은 빠뜨릴 수 있으니 보내기 전에 확인하세요.</p></div></div></div>
+<b>다. 녹화 편집</b>
+<div class="win"><div class="body"><div class="canvas"><div class="sel">영상 미리보기</div></div><div class="side"><div class="row"><span>배경</span><span>그라데이션</span></div><div class="row"><span>커서</span><span>부드럽게</span></div><div class="row"><span>자동 줌</span><span>켜짐</span></div></div></div>
+<div style="padding:8px 14px"><div class="tl"><i style="left:12%;width:16%"></i><i style="left:55%;width:22%"></i></div><span class="sub">타임라인: 색칠한 구간이 줌</span></div></div>
+
+<h2>5. 기술 구성 (제안)</h2>
+<table><tr><th>틀</th><td>Tauri 2 (Rust + 웹 화면). OS별 캡처·녹화 부분만 따로 작성</td></tr>
+<tr><td>OCR·얼굴</td><td>ONNX Runtime + PaddleOCR 한국어 모델, YuNet 얼굴 검출 (모델 라이선스는 넣기 전에 확인)</td></tr>
+<tr><td>번역</td><td>Bergamot 오프라인 번역 (한국어 품질은 시험 필요)</td></tr>
+<tr><td>영상</td><td>ffmpeg</td></tr></table>
+
+<h2>6. 먼저 확인할 위험</h2>
+<p class="sub">이 PC(GNOME 50, Wayland)에는 Screenshot, ScreenCast, GlobalShortcuts, RemoteDesktop, InputCapture portal이 있고 커서 위치 정보(metadata)도 지원합니다. 있다는 것만 확인했고 동작 시험은 아직입니다.</p>
+<table><tr><th>위험</th><th>내용</th><th>대안</th></tr>
+<tr><td>화면 위 영역 선택</td><td>Wayland에서는 앱이 창 위치를 마음대로 정할 수 없음</td><td>화면을 먼저 찍고 전체 화면 창에서 선택</td></tr>
+<tr><td>자동 줌의 클릭 위치</td><td>다른 창의 클릭을 엿보는 표준 방법이 마땅치 않음</td><td>커서 움직임으로 추정하거나, 권한을 받아 입력 장치 읽기</td></tr>
+<tr><td>자동 스크롤</td><td>입력을 대신 보내려면 허용 창이 뜸</td><td>직접 스크롤하며 이어 붙이기</td></tr>
+<tr><td>macOS 배포</td><td>Apple 개발자 서명·공증이 없으면 설치 경고, 업데이트 때 권한 재허용 가능</td><td>유료 등록 여부 결정</td></tr></table>
+
+<h2>7. 개발 순서 (1.0 전 내부 단계)</h2>
+<table><tr><th>단계</th><th>내용</th><th>통과 기준</th></tr>
+<tr><td>0 시험판</td><td>세 OS에서 캡처·단축키·녹화·클릭 위치 확인</td><td>위험 4가지의 방법 확정</td></tr>
+<tr><td>1</td><td>캡처·편집·저장</td><td>세 OS에서 캡처부터 복사까지</td></tr>
+<tr><td>2</td><td>OCR·자동 가림·번역</td><td>가짜 개인정보 시험 세트의 누락률 측정</td></tr>
+<tr><td>3</td><td>핀·히스토리·스크롤·업로드</td><td>실제 조작 확인</td></tr>
+<tr><td>4</td><td>녹화·자동 줌 편집</td><td>소리 동기, 긴 녹화 시험</td></tr>
+<tr><td>5</td><td>설치 파일·자동 업데이트·설명서</td><td>1.0 공개</td></tr></table>
+<p class="sub">빌드와 확인: Ubuntu는 이 서버, Windows는 Windows VM, macOS는 맥북. GitHub Actions는 후순위.</p>
+
+<h2>8. 확정 (2026-12-28)</h2>
+<table><tr><th>이름</th><td>모두의 캡쳐 (모두의 시리즈)</td></tr><tr><th>라이선스</th><td>GPL-3.0</td></tr><tr><th>화면 언어</th><td>한국어·영어</td></tr><tr><th>Apple 개발자 등록(유료)</th><td>1.0 직전에 결정</td></tr></table>
+</main></body></html>
