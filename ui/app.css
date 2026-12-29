@@ -96,3 +96,4 @@ dialog{max-height:92vh}
 #combinelist{display:grid;grid-template-columns:repeat(3,140px);gap:8px;max-height:50vh;overflow:auto;padding:8px 0}
 .pick{height:90px;background:var(--ad-fill);border-radius:10px;padding:4px;display:grid;place-items:center}
 .pick img{max-width:130px;max-height:80px}
+#namerule{background:var(--ad-fill);border:1px solid var(--ad-line);border-radius:10px;padding:7px 10px;width:220px}

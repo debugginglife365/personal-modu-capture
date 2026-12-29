@@ -37,6 +37,7 @@ const check = (name, ok, extra = '') => { if (!ok) failed++; console.log(ok ? 'P
         if (cmd === 'update_check') return '0.3.0';
         if (cmd === 'folders') return { save: 'C:\\Users\\tester\\Pictures\\모두의 캡쳐', history: 'C:\\Users\\tester\\AppData\\Local\\io.github.debugginglife365.moducapture\\history' };
         if (cmd === 'folder_pick') return true;
+        if (cmd === 'name_rule') return '캡쳐_{time}';
         if (cmd === 'save_image') return 'C:\\Users\\tester\\Pictures\\모두의 캡쳐\\캡쳐_100000.png';
         if (cmd === 'shot_windows') return [{ x: 200, y: 100, w: 800, h: 500 }, { x: 0, y: 0, w: 1600, h: 900 }];
         if (cmd === 'analyze') return { lines: [{ text: '이름: 홍길동', rect: [100, 210, 260, 40] }, { text: '전화: 010-0000-0000', rect: [100, 300, 380, 40] }],
@@ -151,6 +152,10 @@ const check = (name, ok, extra = '') => { if (!ok) failed++; console.log(ok ? 'P
   await p.click('[data-act=settings]'); await shot('settings2'); await p.click('[data-act=pickhist]'); await p.click('[data-act=opensave]'); await p.waitForTimeout(100);
   check('folder change/open', await p.evaluate(() => calls.some(x => x[0] === 'folder_pick' && x[1].kind === 'history') && calls.some(x => x[0] === 'folder_open' && x[1].kind === 'save')));
   await key('Escape');
+  await capture('scroll'); await shot('scrollpick'); await drag([100, 100], [600, 500]); await p.waitForTimeout(200);
+  check('scroll capture call', await p.evaluate(() => calls.some(x => x[0] === 'scroll_capture' && x[1].w > 100 && x[1].h > 100)));
+  await p.click('[data-act=settings]'); await p.fill('#namerule', '{date}_{time}'); await p.locator('#namerule').blur(); await key('Escape'); await p.waitForTimeout(100);
+  check('name rule', await p.evaluate(() => calls.some(x => x[0] === 'set_name_rule' && x[1].rule === '{date}_{time}')));
   await capture('region'); await key('Escape'); await p.waitForTimeout(100);
   check('esc cancels', await p.evaluate(() => overlay.hidden && calls.some(x => x[0] === 'leave_overlay' && x[1].hide)));
   check('no page errors', !errors.length, JSON.stringify(errors));

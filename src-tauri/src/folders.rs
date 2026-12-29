@@ -15,6 +15,7 @@ const HISTORY_DIR: &str = "모두의 캡쳐 히스토리";
 struct Config {
     save: Option<PathBuf>,
     history: Option<PathBuf>,
+    name: Option<String>,
 }
 
 fn config_path(app: &AppHandle) -> R<PathBuf> {
@@ -39,6 +40,30 @@ pub fn history_dir(app: &AppHandle) -> R<PathBuf> {
         Some(p) => Ok(p),
         None => Ok(app.path().app_local_data_dir().map_err(s)?.join("history")),
     }
+}
+
+const DEFAULT_NAME: &str = "캡쳐_{time}";
+
+/// 파일 이름 규칙: {date}는 2026-12-29, {time}은 101500으로 바꾼다.
+pub fn file_stem(app: &AppHandle, now: &chrono::DateTime<chrono::Local>) -> String {
+    let rule = load(app).name.unwrap_or_else(|| DEFAULT_NAME.into());
+    let name = rule.replace("{date}", &now.format("%Y-%m-%d").to_string()).replace("{time}", &now.format("%H%M%S").to_string());
+    // 파일 이름에 쓸 수 없는 글자를 바꾼다
+    let clean: String = name.chars().map(|c| if c.is_control() || r#"<>:"/\|?*"#.contains(c) { '_' } else { c }).take(120).collect();
+    let clean = clean.trim_matches(|c: char| c == '.' || c == ' ').to_string();
+    if clean.is_empty() { "capture".into() } else { clean }
+}
+
+#[tauri::command]
+pub fn name_rule(app: AppHandle) -> String {
+    load(&app).name.unwrap_or_else(|| DEFAULT_NAME.into())
+}
+
+#[tauri::command]
+pub fn set_name_rule(app: AppHandle, rule: String) -> R<()> {
+    let mut config = load(&app);
+    config.name = (!rule.trim().is_empty()).then_some(rule);
+    fs::write(config_path(&app)?, serde_json::to_vec_pretty(&config).map_err(s)?).map_err(s)
 }
 
 #[derive(Serialize)]

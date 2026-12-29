@@ -27,6 +27,8 @@ struct Shot {
     hotkey_ok: Mutex<bool>,
     /// 마지막 캡처 때 보이던 창(모니터 기준 좌표, 앞에서 뒤 순서)
     windows: Mutex<Vec<WinRect>>,
+    /// 마지막 캡처 모니터의 왼쪽 위 좌표
+    origin: Mutex<(i32, i32)>,
 }
 
 #[derive(Clone, Serialize)]
@@ -80,6 +82,7 @@ fn capture_inner(app: &AppHandle, mode: &str, delay: u64) -> R<()> {
     }
     std::thread::sleep(Duration::from_secs(delay));
     let (img, origin) = grab(app)?;
+    *app.state::<Shot>().origin.lock().unwrap() = (origin.x, origin.y);
     *app.state::<Shot>().windows.lock().unwrap() = list_windows(origin);
     *app.state::<Shot>().png.lock().unwrap() = encode_png(&img)?;
     if mode != "full" {
@@ -142,9 +145,69 @@ fn start_capture(app: AppHandle, mode: String, delay: u64) {
     let mode = match mode.as_str() {
         "full" => "full",
         "window" => "window",
+        "scroll" => "scroll",
         _ => "region",
     };
     capture(&app, mode, delay.min(30));
+}
+
+/// 선택한 영역을 아래로 스크롤하며 찍어 하나로 잇는다. 좌표는 직전 캡처(모니터) 기준.
+#[cfg(not(target_os = "linux"))]
+fn scroll_stitch(app: &AppHandle, x: u32, y: u32, w: u32, h: u32) -> R<RgbaImage> {
+    use enigo::{Axis, Coordinate, Enigo, Mouse, Settings};
+    use xcap::Monitor;
+    let origin = *app.state::<Shot>().origin.lock().unwrap();
+    let (cx, cy) = (origin.0 + (x + w / 2) as i32, origin.1 + (y + h / 2) as i32);
+    let monitor = Monitor::from_point(cx, cy).map_err(s)?;
+    let grab = || -> R<RgbaImage> {
+        let img = monitor.capture_image().map_err(s)?;
+        if x + w > img.width() || y + h > img.height() {
+            return Err("영역이 화면을 벗어남".into());
+        }
+        Ok(image::imageops::crop_imm(&img, x, y, w, h).to_image())
+    };
+    let mut mouse = Enigo::new(&Settings::default()).map_err(s)?;
+    mouse.move_mouse(cx, cy, Coordinate::Abs).map_err(s)?;
+    std::thread::sleep(Duration::from_millis(400));
+    let mut stitcher = modu_stitch::Stitcher::new(grab()?);
+    // 끝에 닿으면 멈춘다. 끝없는 화면을 위해 횟수와 높이를 제한한다
+    for _ in 0..60 {
+        mouse.scroll(2, Axis::Vertical).map_err(s)?;
+        std::thread::sleep(Duration::from_millis(450));
+        if !stitcher.push(grab()?) || stitcher.height() > 20_000 {
+            break;
+        }
+    }
+    Ok(stitcher.finish())
+}
+
+#[cfg(target_os = "linux")]
+fn scroll_stitch(_: &AppHandle, _: u32, _: u32, _: u32, _: u32) -> R<RgbaImage> {
+    Err("Ubuntu 스크롤 캡처는 아직 만들지 않았습니다".into())
+}
+
+#[tauri::command]
+async fn scroll_capture(app: AppHandle, x: u32, y: u32, w: u32, h: u32) -> R<()> {
+    if w < 40 || h < 80 {
+        return Err("영역을 더 크게 선택하세요".into());
+    }
+    let worker = app.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        std::thread::sleep(Duration::from_millis(400));
+        encode_png(&scroll_stitch(&worker, x, y, w, h)?)
+    })
+    .await
+    .map_err(s)?;
+    match result {
+        Ok(png) => {
+            *app.state::<Shot>().png.lock().unwrap() = png;
+            app.emit("captured", "full").map_err(s)
+        }
+        Err(e) => {
+            show(&app);
+            Err(e)
+        }
+    }
 }
 
 #[tauri::command]
@@ -324,7 +387,7 @@ fn default_path(app: &AppHandle) -> R<PathBuf> {
     let now = chrono::Local::now();
     let dir = folders::save_dir(app)?.join(now.format("%Y-%m-%d").to_string());
     std::fs::create_dir_all(&dir).map_err(s)?;
-    let stem = format!("캡쳐_{}", now.format("%H%M%S"));
+    let stem = folders::file_stem(app, &now);
     let mut path = dir.join(format!("{stem}.png"));
     let mut n = 2;
     while path.exists() {
@@ -393,6 +456,9 @@ fn main() {
             start_capture,
             show_ready,
             shot_windows,
+            scroll_capture,
+            folders::name_rule,
+            folders::set_name_rule,
             analyze,
             copy_text,
             folders::folders,
