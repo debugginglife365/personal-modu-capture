@@ -26,7 +26,7 @@ const check = (name, ok, extra = '') => { if (!ok) failed++; console.log(ok ? 'P
       event: { listen: (n, f) => { on[n] = f; } },
       core: { invoke: async function (cmd, arg) {
         calls.push([cmd, arg instanceof Uint8Array ? arg.length : arg]);
-        if (cmd === 'hotkey_status') return ['Ctrl+Shift+X', true];
+        if (cmd === 'get_hotkeys') return { keys: { region: 'Ctrl+Shift+X' }, ok: true };
         window.hist ||= {}; const h = window.hist;
         if (cmd === 'history_put') { const o = arguments[2].headers; (h[o.id] ||= {})[o.part] = arg; return; }
         if (cmd === 'history_list') return Object.keys(h).filter(k => !h[k].gone).sort().reverse().map(id => ({ id }));
@@ -89,7 +89,7 @@ const check = (name, ok, extra = '') => { if (!ok) failed++; console.log(ok ? 'P
   await key('c'); await drag(at(0, 0), at(.5, 1));
   s = await state(); check('crop', Math.abs(s.size[0] - 800) <= 3, JSON.stringify(s.size));
   await key('Control+z'); check('undo crop', (await state()).size[0] === 1600);
-  await key('Control+c'); await key('Control+s'); await key('Control+Shift+S'); await p.waitForTimeout(300);
+  await key('Control+c'); await key('Control+s'); await key('Control+Shift+S'); await p.waitForFunction(() => calls.filter(x => /copy_image|save_image/.test(x[0])).length >= 3).catch(() => {});
   const c = await p.evaluate(() => calls.filter(x => /copy_image|save_image/.test(x[0])));
   check('copy/save calls', c.length === 3 && c.every(x => x[1] > 1000), JSON.stringify(c));
   const before = (await state()).n;
@@ -152,6 +152,32 @@ const check = (name, ok, extra = '') => { if (!ok) failed++; console.log(ok ? 'P
   await p.click('[data-act=settings]'); await shot('settings2'); await p.click('[data-act=pickhist]'); await p.click('[data-act=opensave]'); await p.waitForTimeout(100);
   check('folder change/open', await p.evaluate(() => calls.some(x => x[0] === 'folder_pick' && x[1].kind === 'history') && calls.some(x => x[0] === 'folder_open' && x[1].kind === 'save')));
   await key('Escape');
+  // 글 상자: 쓰고, 옮기고, 다시 고친다
+  await capture('full'); await p.waitForTimeout(250);
+  const tb = await p.locator('#canvas').boundingBox();
+  await key('t'); await p.mouse.click(tb.x + 300, tb.y + 200); await p.keyboard.type('첫 줄'); await key('Shift+Enter'); await p.keyboard.type('둘째 줄'); await key('Enter');
+  let txt = () => p.evaluate(() => shapes.find(s => s.type === 'text'));
+  const t0 = await txt(); check('text box, two lines, selected', t0.text === '첫 줄\n둘째 줄' && await p.evaluate(() => selected >= 0 && tool === 'select'));
+  await drag([tb.x + 320, tb.y + 210], [tb.x + 420, tb.y + 260]); const t1 = await txt(); check('text box moves', t1.x1 > t0.x1 + 50 && t1.y1 > t0.y1 + 20);
+  await p.mouse.dblclick(tb.x + 420, tb.y + 260); await p.waitForSelector('#textinput:not([hidden])'); await p.locator('#textinput').fill('고친 글'); await key('Enter');
+  check('text box edits in place', (await txt()).text === '고친 글' && (await state()).n === 1);
+  // 형광펜: 글자 위에 칠해도 검은 글자는 검게 남는다
+  const hl = await p.evaluate(() => { const b = document.createElement('canvas'); b.width = b.height = 40; const x = b.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 40, 40); x.fillStyle = '#000'; x.fillRect(18, 18, 4, 4);
+    const out = document.createElement('canvas'); Draw.render(out, b, [{ type: 'highlight', points: [[5, 20], [35, 20]], color: '#ffcc00', width: 4 }]); const g = out.getContext('2d'); return [[...g.getImageData(20, 20, 1, 1).data], [...g.getImageData(10, 20, 1, 1).data], [...g.getImageData(2, 20, 1, 1).data]]; });
+  check('highlighter keeps text dark with flat ends', hl[0][0] < 30 && hl[1][2] < 60 && hl[2][2] === 255, JSON.stringify(hl));
+  // 사용자 색
+  await p.click('[data-popup=stylemenu]'); await p.evaluate(() => { const i = document.querySelector('#addcolor'); i.value = '#8844cc'; i.dispatchEvent(new Event('change')); });
+  check('custom color added', await p.evaluate(() => color === '#8844cc' && !!document.querySelector('[data-color="#8844cc"]'))); await shot('colors');
+  await p.locator('.custom').hover(); await p.click('.delcolor'); check('custom color removed', await p.evaluate(() => !document.querySelector('[data-color="#8844cc"]')));
+  await key('Escape');
+  // 단축키 바꾸기
+  await p.click('[data-act=help]'); await p.click('[data-key="tool.arrow"]'); await key('Q'); await p.click('[data-key="global.region"]'); await key('Control+Alt+A'); await p.waitForTimeout(100); await shot('keys');
+  await key('Escape'); await key('v'); await key('q');
+  check('tool shortcut changed', await p.evaluate(() => tool === 'arrow'));
+  check('global shortcut changed', await p.evaluate(() => calls.some(x => x[0] === 'set_hotkey' && x[1].action === 'region' && x[1].combo === 'Ctrl+Alt+A')));
+  await p.click('[data-act=help]'); await p.click('[data-act=resetkeys]'); await p.waitForTimeout(100); await key('Escape'); await key('v'); await key('a');
+  check('shortcuts reset', await p.evaluate(() => tool === 'arrow' && keymap['tool.arrow'] === 'A'));
+
   await capture('scroll'); await shot('scrollpick'); await drag([100, 100], [600, 500]); await p.waitForTimeout(200);
   check('scroll capture call', await p.evaluate(() => calls.some(x => x[0] === 'scroll_capture' && x[1].w > 100 && x[1].h > 100)));
   await p.click('[data-act=settings]'); await p.fill('#namerule', '{date}_{time}'); await p.locator('#namerule').blur(); await key('Escape'); await p.waitForTimeout(100);

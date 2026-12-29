@@ -57,7 +57,7 @@ input[type=checkbox]{accent-color:var(--ad-blue)}
 .seg button.on{background:var(--ad-seg-on)}
 .copytext{white-space:pre-wrap;word-break:break-all;user-select:text;background:var(--ad-bg);border-radius:14px;padding:10px;font-size:13px;margin-bottom:10px;max-height:40vh;overflow:auto}
 #foot{flex:none;display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--ad-line);background:var(--ad-card);padding:8px 16px;color:var(--ad-sub);font-size:12px}
-#textinput{position:absolute;background:var(--ad-card);border:1px solid var(--ad-blue);border-radius:6px;padding:4px 8px;min-width:200px}
+#textinput{position:absolute;background:var(--ad-card);border:1px solid var(--ad-blue);border-radius:6px;padding:4px 8px;min-width:220px;font-weight:600;line-height:1.3;resize:both;font-family:var(--ad-font)}
 #overlay{position:fixed;inset:0;width:100vw;height:100vh;cursor:crosshair;z-index:100;touch-action:none}
 body.selecting>:not(#overlay){visibility:hidden}
 #toast{position:fixed;left:50%;bottom:48px;transform:translateX(-50%);max-width:90%;background:var(--ad-text);color:var(--ad-bg);border-radius:14px;padding:8px 16px;word-break:break-all;z-index:60}
@@ -97,3 +97,12 @@ dialog{max-height:92vh}
 .pick{height:90px;background:var(--ad-fill);border-radius:10px;padding:4px;display:grid;place-items:center}
 .pick img{max-width:130px;max-height:80px}
 #namerule{background:var(--ad-fill);border:1px solid var(--ad-line);border-radius:10px;padding:7px 10px;width:220px}
+.keybtn{background:var(--ad-fill);border-radius:8px;padding:4px 10px;min-width:120px;color:var(--ad-text)}
+.keybtn.on{background:var(--ad-blue);color:var(--ad-inverse)}
+dialog#help{max-height:90vh;overflow:auto}
+.palette{width:262px}
+#colors{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.custom{position:relative;display:inline-flex}
+.delcolor{position:absolute;right:-6px;top:-7px;width:14px;height:14px;border-radius:50%;background:var(--ad-text);color:var(--ad-bg);font-size:11px;line-height:1;padding:0;display:none}
+.custom:hover .delcolor,.delcolor:focus-visible{display:block}
+.addcolor input{width:28px;height:28px;border:0;padding:0;background:transparent;cursor:pointer}

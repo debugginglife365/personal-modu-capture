@@ -7,7 +7,7 @@
       const xs = s.points.map(p => p[0]), ys = s.points.map(p => p[1]);
       return box({ x1: Math.min(...xs), y1: Math.min(...ys), x2: Math.max(...xs), y2: Math.max(...ys) });
     }
-    if (s.type === 'text') return { x: s.x1, y: s.y1, w: s.w || s.text.length * s.width * 4, h: s.width * 8 };
+    if (s.type === 'text') return { x: s.x1, y: s.y1, w: s.w || s.text.length * s.width * 4, h: s.h || s.width * 9 };
     if (s.type === 'sticker') return { x: s.x1 - s.width * 7, y: s.y1 - s.width * 7, w: s.width * 14, h: s.width * 14 };
     if (s.type === 'number') return { x: s.x1 - s.width * 5, y: s.y1 - s.width * 5, w: s.width * 10, h: s.width * 10 };
     return box(s);
@@ -97,7 +97,8 @@
         ctx.fill();
         break;
       }
-      case 'highlight': ctx.globalAlpha = 0.45; ctx.globalCompositeOperation = 'multiply'; ctx.lineWidth = s.width * 5; // 아래 pen과 같은 경로
+      // 형광펜: 끝이 납작하고 곱하기로 칠해 글자는 진하게 남는다
+      case 'highlight': ctx.globalCompositeOperation = 'multiply'; ctx.lineWidth = s.width * 5; ctx.lineCap = 'butt'; ctx.lineJoin = 'bevel'; // 아래 pen과 같은 경로
       case 'pen':
         s.points.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
         ctx.stroke(); break;
@@ -140,7 +141,7 @@
       case 'text':
         ctx.font = `600 ${s.width * 7}px Pretendard, sans-serif`;
         ctx.textBaseline = 'top';
-        ctx.fillText(s.text, s.x1, s.y1);
+        s.text.split('\n').forEach((line, i) => ctx.fillText(line, s.x1, s.y1 + i * s.width * 9));
         break;
       case 'number':
         ctx.arc(s.x1, s.y1, s.width * 5, 0, Math.PI * 2); ctx.fill();

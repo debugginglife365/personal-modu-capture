@@ -76,7 +76,7 @@
       </div>
     </div>
     <canvas id="canvas" hidden></canvas>
-    <input id="textinput" type="text" hidden>
+    <textarea id="textinput" rows="1" spellcheck="false" hidden></textarea>
   </main>
   <aside id="side" hidden></aside>
 </div>
@@ -101,8 +101,9 @@
 </dialog>
 <dialog id="help">
   <h2 data-i="keys"></h2>
+  <p data-i="keyhelp"></p>
   <table id="keylist"></table>
-  <form method="dialog"><button class="btn" data-i="close"></button></form>
+  <form method="dialog"><button class="btn" type="button" data-act="resetkeys" data-i="resetkeys"></button> <button class="btn" data-i="close"></button></form>
 </dialog>
 <dialog id="settings">
   <h2 data-i="settings"></h2>
@@ -120,6 +121,7 @@
 </dialog>
 <script src="icons.js"></script>
 <script src="draw.js"></script>
+<script src="keys.js"></script>
 <script src="app.js"></script>
 <script src="history.js"></script>
 <script src="extras.js"></script>

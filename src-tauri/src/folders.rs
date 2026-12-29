@@ -16,6 +16,7 @@ struct Config {
     save: Option<PathBuf>,
     history: Option<PathBuf>,
     name: Option<String>,
+    hotkeys: Option<std::collections::HashMap<String, String>>,
 }
 
 fn config_path(app: &AppHandle) -> R<PathBuf> {
@@ -64,6 +65,17 @@ pub fn set_name_rule(app: AppHandle, rule: String) -> R<()> {
     let mut config = load(&app);
     config.name = (!rule.trim().is_empty()).then_some(rule);
     fs::write(config_path(&app)?, serde_json::to_vec_pretty(&config).map_err(s)?).map_err(s)
+}
+
+/// 전역 단축키. 정한 적이 없으면 영역 캡처만 켠다.
+pub fn hotkeys(app: &AppHandle) -> std::collections::HashMap<String, String> {
+    load(app).hotkeys.unwrap_or_else(|| [("region".to_string(), "Ctrl+Shift+X".to_string())].into())
+}
+
+pub fn save_hotkeys(app: &AppHandle, keys: std::collections::HashMap<String, String>) -> R<()> {
+    let mut config = load(app);
+    config.hotkeys = Some(keys);
+    fs::write(config_path(app)?, serde_json::to_vec_pretty(&config).map_err(s)?).map_err(s)
 }
 
 #[derive(Serialize)]

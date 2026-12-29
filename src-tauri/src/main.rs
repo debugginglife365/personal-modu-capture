@@ -15,16 +15,18 @@ use tauri::{
     AppHandle, Emitter, Manager, PhysicalPosition, State, WindowEvent,
 };
 use tauri_plugin_dialog::DialogExt;
-use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 use tauri_plugin_updater::UpdaterExt;
 
-const HOTKEY: &str = "Ctrl+Shift+X";
+const ACTIONS: [&str; 4] = ["region", "window", "full", "scroll"];
 
 #[derive(Default)]
 struct Shot {
     png: Mutex<Vec<u8>>,
     busy: Mutex<bool>,
     hotkey_ok: Mutex<bool>,
+    /// 등록한 전역 단축키와 하는 일
+    shortcuts: Mutex<Vec<(Shortcut, &'static str)>>,
     /// 마지막 캡처 때 보이던 창(모니터 기준 좌표, 앞에서 뒤 순서)
     windows: Mutex<Vec<WinRect>>,
     /// 마지막 캡처 모니터의 왼쪽 위 좌표
@@ -226,9 +228,48 @@ fn shot_png(state: State<Shot>) -> tauri::ipc::Response {
     tauri::ipc::Response::new(state.png.lock().unwrap().clone())
 }
 
+#[derive(Serialize)]
+struct Hotkeys {
+    keys: std::collections::HashMap<String, String>,
+    /// 영역 캡처 키를 등록했는가(다른 프로그램이 쓰면 false)
+    ok: bool,
+}
+
 #[tauri::command]
-fn hotkey_status(state: State<Shot>) -> (String, bool) {
-    (HOTKEY.into(), *state.hotkey_ok.lock().unwrap())
+fn get_hotkeys(app: AppHandle) -> Hotkeys {
+    Hotkeys { keys: folders::hotkeys(&app), ok: *app.state::<Shot>().hotkey_ok.lock().unwrap() }
+}
+
+fn register(app: &AppHandle, action: &'static str, combo: &str) -> R<()> {
+    let shortcut: Shortcut = combo.parse().map_err(s)?;
+    app.global_shortcut().register(shortcut).map_err(s)?;
+    app.state::<Shot>().shortcuts.lock().unwrap().push((shortcut, action));
+    Ok(())
+}
+
+/// combo가 비면 끈다. 등록에 실패하면 이전 키를 그대로 둔다.
+#[tauri::command]
+fn set_hotkey(app: AppHandle, action: String, combo: String) -> R<()> {
+    let action = ACTIONS.iter().copied().find(|a| *a == action).ok_or("모르는 동작")?;
+    let mut keys = folders::hotkeys(&app);
+    let old = app.state::<Shot>().shortcuts.lock().unwrap().iter().find(|(_, a)| *a == action).map(|(k, _)| *k);
+    if let Some(k) = old {
+        app.global_shortcut().unregister(k).map_err(s)?;
+        app.state::<Shot>().shortcuts.lock().unwrap().retain(|(_, a)| *a != action);
+    }
+    if !combo.is_empty() {
+        if let Err(e) = register(&app, action, &combo) {
+            if let Some(prev) = keys.get(action).filter(|v| !v.is_empty()) {
+                let _ = register(&app, action, prev);
+            }
+            return Err(e);
+        }
+    }
+    if action == "region" {
+        *app.state::<Shot>().hotkey_ok.lock().unwrap() = !combo.is_empty();
+    }
+    keys.insert(action.into(), combo);
+    folders::save_hotkeys(&app, keys)
 }
 
 /// 영역 선택을 끝냈거나 취소했을 때 전체 화면을 푼다.
@@ -445,9 +486,12 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
-                .with_handler(|app, _, event| {
+                .with_handler(|app, shortcut, event| {
                     if event.state() == ShortcutState::Pressed {
-                        capture(app, "region", 0);
+                        let action = app.state::<Shot>().shortcuts.lock().unwrap().iter().find(|(k, _)| k == shortcut).map(|(_, a)| *a);
+                        if let Some(action) = action {
+                            capture(app, action, 0);
+                        }
                     }
                 })
                 .build(),
@@ -479,7 +523,8 @@ fn main() {
             update_check,
             update_install,
             shot_png,
-            hotkey_status,
+            get_hotkeys,
+            set_hotkey,
             leave_overlay,
             copy_image,
             save_image,
@@ -487,8 +532,15 @@ fn main() {
         ])
         .setup(|app| {
             // 다른 프로그램이 이미 쓰는 키면 앱은 그대로 켜고 화면에 알린다
-            let ok = app.global_shortcut().register(HOTKEY).is_ok();
-            *app.state::<Shot>().hotkey_ok.lock().unwrap() = ok;
+            let keys = folders::hotkeys(app.handle());
+            for action in ACTIONS {
+                if let Some(combo) = keys.get(action).filter(|v| !v.is_empty()) {
+                    let ok = register(app.handle(), action, combo).is_ok();
+                    if action == "region" {
+                        *app.state::<Shot>().hotkey_ok.lock().unwrap() = ok;
+                    }
+                }
+            }
 
             let region = MenuItem::with_id(app, "region", "영역 캡처 / Region", true, None::<&str>)?;
             let full = MenuItem::with_id(app, "full", "전체 화면 / Full screen", true, None::<&str>)?;
