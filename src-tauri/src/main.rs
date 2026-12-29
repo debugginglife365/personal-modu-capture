@@ -1,5 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod folders;
+mod history;
+mod pin;
+
 use std::{borrow::Cow, io::Cursor, path::PathBuf, sync::Mutex, time::Duration};
 
 use image::{codecs::png, ImageEncoder, RgbaImage};
@@ -315,20 +319,10 @@ fn copy_text(text: String) -> R<()> {
     arboard::Clipboard::new().map_err(s)?.set_text(text).map_err(s)
 }
 
-#[tauri::command]
-fn save_folder(app: AppHandle) -> R<String> {
-    Ok(app.path().picture_dir().map_err(s)?.join("모두의 캡쳐").display().to_string())
-}
-
 /// 사진 폴더/모두의 캡쳐/날짜/캡쳐_시각.png. 같은 이름이 있으면 번호를 붙인다.
 fn default_path(app: &AppHandle) -> R<PathBuf> {
     let now = chrono::Local::now();
-    let dir = app
-        .path()
-        .picture_dir()
-        .map_err(s)?
-        .join("모두의 캡쳐")
-        .join(now.format("%Y-%m-%d").to_string());
+    let dir = folders::save_dir(app)?.join(now.format("%Y-%m-%d").to_string());
     std::fs::create_dir_all(&dir).map_err(s)?;
     let stem = format!("캡쳐_{}", now.format("%H%M%S"));
     let mut path = dir.join(format!("{stem}.png"));
@@ -394,14 +388,26 @@ fn main() {
                 .build(),
         )
         .manage(Shot::default())
+        .manage(pin::Pins::default())
         .invoke_handler(tauri::generate_handler![
             start_capture,
             show_ready,
             shot_windows,
             analyze,
             copy_text,
-            save_folder,
+            folders::folders,
+            folders::folder_open,
+            folders::folder_pick,
             app_version,
+            history::history_put,
+            history::history_get,
+            history::history_list,
+            history::history_delete,
+            history::history_restore,
+            history::history_prune,
+            pin::pin_open,
+            pin::pin_image,
+            pin::pin_close,
             update_check,
             update_install,
             shot_png,
@@ -443,7 +449,7 @@ fn main() {
         })
         .on_window_event(|window, event| {
             // 창을 닫아도 트레이에 남아 단축키를 받는다
-            if let WindowEvent::CloseRequested { api, .. } = event {
+            if let (WindowEvent::CloseRequested { api, .. }, "main") = (event, window.label()) {
                 api.prevent_close();
                 let _ = window.hide();
             }

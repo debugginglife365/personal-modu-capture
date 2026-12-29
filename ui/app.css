@@ -70,5 +70,19 @@ dialog td:first-child{color:var(--ad-sub);white-space:nowrap}
 dialog form{text-align:right;margin-top:16px}
 .setting{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:10px 0;border-bottom:1px solid var(--ad-line)}
 .setting b{font-weight:500;white-space:nowrap}
-.setting>span{color:var(--ad-sub);text-align:right;word-break:break-all}
+.setting>span{color:var(--ad-sub);text-align:right;word-break:break-all;margin-left:auto}
+dialog#settings{width:560px;max-height:92vh}
 @media(max-width:860px){#side{width:220px;padding:14px}#stage{padding:16px}#top{gap:6px;padding:0 10px}#top .btn{padding:7px 9px;font-size:13px}.brand{display:none}.icon{width:32px}#tools,#bar{gap:0}}
+#history{flex:1;min-height:0;display:flex;flex-direction:column;overflow:auto}
+body.in-history #work,body.in-history #bar,body.in-history #foot{display:none}
+.histbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--ad-line);background:var(--ad-card);position:sticky;top:0;z-index:2}
+#tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px;padding:16px}
+.tile{position:relative;border:1px solid var(--ad-line);border-radius:14px;overflow:hidden;background:var(--ad-card);cursor:pointer}
+.tile.on{outline:2px solid var(--ad-blue)}
+.thumb{height:110px;background:var(--ad-fill);display:grid;place-items:center;overflow:hidden}
+.thumb img{max-width:100%;max-height:110px}
+.tile-info{padding:8px 12px;font-size:12px;color:var(--ad-sub)}
+.tile-check{position:absolute;right:8px;top:8px;background:var(--ad-card);border-radius:6px;padding:3px;display:flex}
+#histempty{text-align:center;margin:auto}
+#histempty h1{font-size:18px}
+#histoff{color:var(--ad-sub);font-size:12px;padding:0 16px;margin-top:auto}

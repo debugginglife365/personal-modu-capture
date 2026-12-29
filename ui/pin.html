@@ -1,0 +1,21 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>pin</title>
+<link rel="stylesheet" href="apple.css">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:transparent}
+img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
+#drag{position:fixed;inset:0;cursor:move;box-shadow:inset 0 0 0 1px var(--ad-blue)}
+button{position:fixed;top:4px;right:4px;width:24px;height:24px;border:0;border-radius:50%;background:var(--ad-text);color:var(--ad-bg);cursor:pointer;opacity:0;font:14px/1 var(--ad-font)}
+body:hover button{opacity:.9}
+</style>
+</head>
+<body>
+<img id="img" alt="">
+<div id="drag" data-tauri-drag-region></div>
+<button id="close" aria-label="close">✕</button>
+<script src="pin.js"></script>
+</body>
+</html>

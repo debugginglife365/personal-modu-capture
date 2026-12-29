@@ -24,12 +24,19 @@ const check = (name, ok, extra = '') => { if (!ok) failed++; console.log(ok ? 'P
     window.calls = []; const on = {};
     window.__TAURI__ = {
       event: { listen: (n, f) => { on[n] = f; } },
-      core: { invoke: async (cmd, arg) => {
+      core: { invoke: async function (cmd, arg) {
         calls.push([cmd, arg instanceof Uint8Array ? arg.length : arg]);
         if (cmd === 'hotkey_status') return ['Ctrl+Shift+X', true];
+        window.hist ||= {}; const h = window.hist;
+        if (cmd === 'history_put') { const o = arguments[2].headers; (h[o.id] ||= {})[o.part] = arg; return; }
+        if (cmd === 'history_list') return Object.keys(h).filter(k => !h[k].gone).sort().reverse().map(id => ({ id }));
+        if (cmd === 'history_get') return h[arg.id][arg.part];
+        if (cmd === 'history_delete') { arg.ids.forEach(i => h[i].gone = true); return; }
+        if (cmd === 'history_restore') { arg.ids.forEach(i => delete h[i].gone); return; }
         if (cmd === 'app_version') return '0.2.0';
         if (cmd === 'update_check') return '0.3.0';
-        if (cmd === 'save_folder') return 'C:\\Users\\tester\\Pictures\\모두의 캡쳐';
+        if (cmd === 'folders') return { save: 'C:\\Users\\tester\\Pictures\\모두의 캡쳐', history: 'C:\\Users\\tester\\AppData\\Local\\io.github.debugginglife365.moducapture\\history' };
+        if (cmd === 'folder_pick') return true;
         if (cmd === 'save_image') return 'C:\\Users\\tester\\Pictures\\모두의 캡쳐\\캡쳐_100000.png';
         if (cmd === 'shot_windows') return [{ x: 200, y: 100, w: 800, h: 500 }, { x: 0, y: 0, w: 1600, h: 900 }];
         if (cmd === 'analyze') return { lines: [{ text: '이름: 홍길동', rect: [100, 210, 260, 40] }, { text: '전화: 010-0000-0000', rect: [100, 300, 380, 40] }],
@@ -104,6 +111,24 @@ const check = (name, ok, extra = '') => { if (!ok) failed++; console.log(ok ? 'P
   await capture('region'); await key('r'); await p.waitForTimeout(250); check('R last region', (await state()).size[0] === 960);
   await capture('window'); await p.mouse.move(250, 120); await shot('window-pick'); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(250);
   s = await state(); check('window pick', s.size[0] === 800 && s.size[1] === 500, JSON.stringify(s.size));
+  await key('a'); const bx = await p.locator('#canvas').boundingBox();
+  await drag([bx.x + 40, bx.y + 40], [bx.x + 200, bx.y + 120]);
+  await p.click('[data-act=history]'); await p.waitForSelector('.tile img[src]'); await shot('history');
+  const items = () => p.locator('.tile').count();
+  const total = await items(); check('history keeps captures', total >= 3, String(total));
+  await p.locator('.tile').first().click(); await p.waitForTimeout(300);
+  s = await state(); check('reopen keeps annotation', s.n === 1 && s.types[0] === 'arrow' && s.size[0] === 800, JSON.stringify(s));
+  await p.click('[data-act=history]'); await p.waitForSelector('.tile');
+  await p.locator('.tile-check input').nth(0).click(); await p.locator('.tile').nth(2).click({ modifiers: ['Shift'] });
+  check('shift range', (await p.locator('.tile.on').count()) === 3);
+  await key('Delete'); await p.waitForTimeout(100); check('delete', (await items()) === total - 3);
+  await key('Control+z'); await p.waitForTimeout(200); check('restore', (await items()) === total);
+  await key('Escape'); await p.click('[data-panel=ocr]'); await key('Escape');
+  await p.click('#bar [data-act=pin]'); await p.waitForTimeout(100);
+  check('pin', await p.evaluate(() => calls.some(x => x[0] === 'pin_open' && x[1] > 1000)));
+  await p.click('[data-act=settings]'); await shot('settings2'); await p.click('[data-act=pickhist]'); await p.click('[data-act=opensave]'); await p.waitForTimeout(100);
+  check('folder change/open', await p.evaluate(() => calls.some(x => x[0] === 'folder_pick' && x[1].kind === 'history') && calls.some(x => x[0] === 'folder_open' && x[1].kind === 'save')));
+  await key('Escape');
   await capture('region'); await key('Escape'); await p.waitForTimeout(100);
   check('esc cancels', await p.evaluate(() => overlay.hidden && calls.some(x => x[0] === 'leave_overlay' && x[1].hide)));
   check('no page errors', !errors.length, JSON.stringify(errors));

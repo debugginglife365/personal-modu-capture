@@ -1,0 +1,6 @@
+{
+  "identifier": "pin",
+  "description": "핀 창은 끌어서 옮길 수만 있다.",
+  "windows": ["pin-*"],
+  "permissions": ["core:window:allow-start-dragging"]
+}
