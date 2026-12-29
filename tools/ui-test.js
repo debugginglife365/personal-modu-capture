@@ -198,6 +198,21 @@ const check = (name, ok, extra = '') => { if (!ok) failed++; console.log(ok ? 'P
   tx = await p.evaluate(() => shapes.at(-1)); check('restyle selected text', tx.size === 10 && !tx.bold && tx.strike, JSON.stringify(tx));
   await p.fill('#fontsize', '64'); await p.locator('#fontsize').press('Enter'); await shot('textstyle');
 
+  // 글 상자 삭제: 쓰자마자, 빈 곳을 누른 뒤 다시 골라서, 두 번 눌러 고친 뒤
+  await capture('full'); await p.waitForTimeout(250);
+  cb = await p.locator('#canvas').boundingBox();
+  const texts = () => p.evaluate(() => shapes.filter(s => s.type === 'text').length);
+  const write = async () => { await key('t'); await p.mouse.click(cb.x + 150, cb.y + 120); await p.keyboard.type('지울 글'); await key('Enter'); };
+  await write(); await key('Delete'); check('delete text right after typing', await texts() === 0);
+  await write(); await p.mouse.click(cb.x + 500, cb.y + 300); await p.mouse.click(cb.x + 160, cb.y + 130); await key('Delete'); check('delete text after reselect', await texts() === 0);
+  await key('t'); await p.mouse.click(cb.x + 150, cb.y + 120); await p.keyboard.type('지울 글'); await p.mouse.click(cb.x + 500, cb.y + 300); await key('v'); await p.mouse.click(cb.x + 160, cb.y + 130); await key('Delete'); check('delete text committed by click', await texts() === 0);
+  await write(); await p.mouse.dblclick(cb.x + 160, cb.y + 130); await key('Enter'); await key('Delete'); check('delete text after edit', await texts() === 0);
+  await write(); await p.click('[data-flag=italic]'); await key('Delete'); check('delete text after restyle', await texts() === 0);
+  await key('t'); await p.mouse.click(cb.x + 150, cb.y + 120); await p.keyboard.type('지울 글'); await p.click('#deltext'); check('delete button while typing', await texts() === 0 && await p.evaluate(() => textinput.hidden));
+  await write(); await shot('deltext'); await p.click('#deltext'); check('delete button on selected', await texts() === 0);
+  await key('Control+z'); check('undo text delete', await texts() === 1); await key('Control+y');
+  const y0 = (await p.locator('#canvas').boundingBox()).y; await write(); const y1 = (await p.locator('#canvas').boundingBox()).y; check('canvas does not jump', y0 === y1, `${y0} ${y1}`); await key('Delete');
+
   await capture('scroll'); await shot('scrollpick'); await drag([100, 100], [600, 500]); await p.waitForTimeout(200);
   check('scroll capture call', await p.evaluate(() => calls.some(x => x[0] === 'scroll_capture' && x[1].w > 100 && x[1].h > 100)));
   await p.click('[data-act=settings]'); await p.fill('#namerule', '{date}_{time}'); await p.locator('#namerule').blur(); await key('Escape'); await p.waitForTimeout(100);

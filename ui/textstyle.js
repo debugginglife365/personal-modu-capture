@@ -14,6 +14,7 @@ function syncTextBar() {
   const s = activeText();
   $('#textbar').hidden = !base || !(s || tool === 'text');
   if ($('#textbar').hidden) return;
+  $('#deltext').hidden = !s;
   const now = s ? { ...textStyle, ...Draw.textStyle(s) } : textStyle;
   if (document.activeElement !== $('#fontsize')) $('#fontsize').value = now.size;
   TEXT_FLAGS.forEach(f => $(`[data-flag="${f}"]`).classList.toggle('on', !!now[f]));
@@ -52,3 +53,12 @@ $('#sizelist').replaceChildren(...TEXT_SIZES.map(n => {
 // 버튼을 눌러도 입력 중인 글에서 커서가 빠지지 않게 한다
 $('#textbar').addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); });
 TEXT_FLAGS.forEach(f => $(`[data-flag="${f}"]`).addEventListener('click', () => setTextStyle({ [f]: !($(`[data-flag="${f}"]`).classList.contains('on')) })));
+
+// 입력 중이든 선택한 상태든 글 상자를 지운다. 되돌리기로 살릴 수 있다
+function deleteText() {
+  const i = textinput.hidden ? selected : editing;
+  if (!textinput.hidden) { textinput.hidden = true; editing = -1; }
+  if (i >= 0 && shapes[i]?.type === 'text') { selected = -1; change(shapes.filter((_, n) => n !== i)); }
+  else paint();
+}
+$('#deltext').addEventListener('click', deleteText);
