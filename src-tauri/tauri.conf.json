@@ -3,7 +3,7 @@
   "productName": "모두의 캡쳐",
   "mainBinaryName": "modu-capture",
   "version": "0.4.0",
-  "identifier": "io.github.debugginglife365.moducapture",
+  "identifier": "ModuCapture",
   "build": {
     "frontendDist": "../ui"
   },
