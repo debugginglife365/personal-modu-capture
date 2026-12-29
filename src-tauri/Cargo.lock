@@ -2356,7 +2356,7 @@ dependencies = [
 
 [[package]]
 name = "modu-capture"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "arboard",
  "chrono",
@@ -2372,6 +2372,7 @@ dependencies = [
  "tauri-plugin-global-shortcut",
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
+ "windows 0.62.2",
  "xcap",
 ]
 

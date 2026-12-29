@@ -2,6 +2,7 @@
 
 mod folders;
 mod history;
+mod netproxy;
 mod pin;
 
 use std::{borrow::Cow, io::Cursor, path::PathBuf, sync::Mutex, time::Duration};
@@ -401,8 +402,31 @@ fn app_version(app: AppHandle) -> String {
     app.package_info().version.to_string()
 }
 
+const RELEASES: &str = "https://github.com/debugginglife365/personal-modu-capture/releases/latest/download/latest.json";
+
+/// 오류의 원인까지 이어서 보여 준다.
+fn chain(e: &dyn std::error::Error) -> String {
+    let mut text = e.to_string();
+    let mut cur = e.source();
+    while let Some(c) = cur {
+        let t = c.to_string();
+        if !text.contains(&t) {
+            text = format!("{text} ← {t}");
+        }
+        cur = c.source();
+    }
+    text
+}
+
 async fn find_update(app: &AppHandle) -> R<Option<tauri_plugin_updater::Update>> {
-    app.updater_builder().timeout(Duration::from_secs(20)).build().map_err(s)?.check().await.map_err(s)
+    // 회사망의 프록시(PAC·자동 감지)는 Windows에게 물어서 따른다. 없으면 시스템 설정을 그대로 쓴다.
+    let plan = tauri::async_runtime::spawn_blocking(|| netproxy::proxy_for_url(RELEASES)).await.unwrap_or_default();
+    let fail = |e: tauri_plugin_updater::Error| format!("새 버전을 확인할 수 없습니다: {}\n({})", chain(&e), plan.note);
+    let mut builder = app.updater_builder().timeout(Duration::from_secs(20));
+    if let Some(proxy) = plan.proxy.as_deref().and_then(|p| p.parse::<tauri::Url>().ok()) {
+        builder = builder.proxy(proxy);
+    }
+    builder.build().map_err(fail)?.check().await.map_err(fail)
 }
 
 /// 새 버전이 있으면 그 번호.
@@ -415,7 +439,7 @@ async fn update_check(app: AppHandle) -> R<Option<String>> {
 #[tauri::command]
 async fn update_install(app: AppHandle) -> R<()> {
     let update = find_update(&app).await?.ok_or("새 버전이 없습니다")?;
-    update.download_and_install(|_, _| {}, || {}).await.map_err(s)?;
+    update.download_and_install(|_, _| {}, || {}).await.map_err(|e| chain(&e))?;
     app.restart()
 }
 
