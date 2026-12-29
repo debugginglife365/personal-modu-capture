@@ -20,4 +20,4 @@ Windows, macOS, Ubuntu를 위한 오픈소스 화면 캡처·녹화 앱. 한국�
 buildq run --name "모두의 캡쳐" --kind vm -- tools/local-build.sh --publish
 ```
 
-GPL-3.0. `ui/`의 Pretendard 글꼴은 SIL OFL(`ui/Pretendard-LICENSE.txt`)이다.
+MIT. `ui/`의 Pretendard 글꼴은 SIL OFL(`ui/Pretendard-LICENSE.txt`)이다.

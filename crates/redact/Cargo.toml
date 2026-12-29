@@ -2,7 +2,7 @@
 name = "modu-redact"
 version = "0.1.0"
 edition = "2021"
-license = "GPL-3.0-only"
+license = "MIT"
 description = "모두의 캡쳐 엔진: 개인정보 인식, 한·영 OCR, QR·바코드"
 publish = false
 
