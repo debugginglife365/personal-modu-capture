@@ -1,0 +1,561 @@
+'use strict';
+const $ = s => document.querySelector(s);
+const invoke = (...a) => window.__TAURI__.core.invoke(...a);
+const canvas = $('#canvas'), overlay = $('#overlay'), textinput = $('#textinput');
+
+const TEXT = {
+  ko: { region: '영역 캡처', full: '전체 화면', size: '굵기', undo: '되돌리기', redo: '다시', saveas: '다른 이름', save: '저장', copy: '복사', theme: '밝기', help: '단축키', keys: '단축키', close: '닫기',
+    brand: '편집기', version: '버전', check: '업데이트 확인', latest: '최신 버전입니다.', update: v => `새 버전 ${v} 설치`, installing: '내려받아 설치합니다. 끝나면 다시 켜집니다.', newcap: '새 캡처', window: '창', color: '색상', more: '더 보기', shape: '도형', redact: '자동 가림', ocr: '글자 인식 · QR', settings: '설정', language: '언어', system: '시스템', light: '라이트', dark: '다크', folder: '저장 위치', emptytitle: '무엇을 캡처할까요?',
+    delay: n => n ? `지연: ${n}초` : '지연: 없음', reading: '읽는 중…', found: '찾은 항목', review: '기기 안에서 찾은 항목을 확인하세요', none: '찾은 개인정보가 없습니다.', unsure: '추정', style: '가림 방식', apply: '선택 항목 가리기', applied: n => `${n}곳을 가렸습니다`, caution: '자동 인식은 빠뜨릴 수 있습니다. 공유 전에 확인하세요.', result: '인식 결과', copytext: '텍스트 복사', notext: '읽은 글자가 없습니다.', qr: 'QR · 바코드', winguide: '창을 눌러 선택 · Tab 영역 · Enter 전체 · Esc 취소',
+    select: '선택', arrow: '화살표', rect: '사각형', ellipse: '원', line: '선', pen: '펜', highlight: '형광펜', text: '글자', number: '번호', mosaic: '모자이크', solid: '검정 가림', crop: '자르기',
+    hint: k => `${k}를 누르면 어디서나 영역을 캡처합니다.`, nohint: k => `${k}를 다른 프로그램이 쓰고 있어 단축키를 켜지 못했습니다.`,
+    copied: '복사했습니다', saved: p => `저장했습니다: ${p}`, failed: e => `실패했습니다: ${e}`,
+    guide: '끌어서 영역 선택 · Tab 창 · Enter 전체 · R 직전 영역 · Esc 취소', mosaicWarn: '모자이크는 복원될 수 있습니다. 중요한 정보는 검정 가림을 쓰세요.',
+    k_capture: '영역 캡처(어디서나)', k_delete: '선택한 도형 삭제', k_tool: '도구 고르기', k_esc: '선택 해제 / 창 숨기기' },
+  en: { region: 'Region', full: 'Full screen', size: 'Width', undo: 'Undo', redo: 'Redo', saveas: 'Save as', save: 'Save', copy: 'Copy', theme: 'Theme', help: 'Shortcuts', keys: 'Shortcuts', close: 'Close',
+    brand: 'Editor', version: 'Version', check: 'Check for updates', latest: 'You are up to date.', update: v => `Install ${v}`, installing: 'Downloading and installing. The app will restart.', newcap: 'New capture', window: 'Window', color: 'Color', more: 'More tools', shape: 'Shapes', redact: 'Auto redact', ocr: 'Text · QR', settings: 'Settings', language: 'Language', system: 'System', light: 'Light', dark: 'Dark', folder: 'Save location', emptytitle: 'What would you like to capture?',
+    delay: n => n ? `Delay: ${n}s` : 'Delay: none', reading: 'Reading…', found: 'Detected items', review: 'Review items found on this device', none: 'No personal data found.', unsure: 'likely', style: 'Redaction style', apply: 'Redact selected', applied: n => `Redacted ${n} areas`, caution: 'Detection can miss items. Review before sharing.', result: 'Recognized text', copytext: 'Copy text', notext: 'No text found.', qr: 'QR · Barcode', winguide: 'Click a window · Tab region · Enter full · Esc cancel',
+    select: 'Select', arrow: 'Arrow', rect: 'Rectangle', ellipse: 'Ellipse', line: 'Line', pen: 'Pen', highlight: 'Highlight', text: 'Text', number: 'Number', mosaic: 'Pixelate', solid: 'Black out', crop: 'Crop',
+    hint: k => `Press ${k} anywhere to capture a region.`, nohint: k => `${k} is used by another program, so the shortcut is off.`,
+    copied: 'Copied', saved: p => `Saved: ${p}`, failed: e => `Failed: ${e}`,
+    guide: 'Drag to select · Tab window · Enter full · R last region · Esc cancel', mosaicWarn: 'Pixelation can be reversed. Use black out for sensitive data.',
+    k_capture: 'Capture region (anywhere)', k_delete: 'Delete selected shape', k_tool: 'Pick a tool', k_esc: 'Deselect / hide window' },
+};
+// [이름, 단축키, 아이콘]
+const TOOLS = [['select', 'V', 'select'], ['arrow', 'A', 'arrow'], ['rect', 'R', 'shape'], ['ellipse', 'O', 'shape'], ['line', 'L', 'line'], ['pen', 'P', 'pen'], ['highlight', 'H', 'highlight'], ['text', 'T', 'text'], ['number', 'N', 'number'], ['mosaic', 'M', 'mosaic'], ['solid', 'B', 'solid'], ['crop', 'C', 'crop']];
+const BAR = ['select', 'arrow', 'rect', 'line', 'pen', 'highlight', 'text', 'number', 'redact', 'crop', 'ocr', 'undo', 'redo'];
+const MORE = ['ellipse', 'solid', 'mosaic'];
+const svg = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[n]}</svg>`;
+const COLORS = ['#ff3b30', '#ff9500', '#ffcc00', '#34c759', '#007aff', '#000000', '#ffffff'];
+
+const store = { get: k => localStorage.getItem(k), set: (k, v) => localStorage.setItem(k, v) };
+let lang = store.get('lang') || (navigator.language.startsWith('ko') ? 'ko' : 'en');
+let tool = 'arrow', color = COLORS[0], width = +(store.get('width') || 4);
+let base = null, shapes = [], selected = -1, undoStack = [], redoStack = [], drag = null, hotkey = ['Ctrl+Shift+X', true];
+let shotCanvas = null, sel = null, shotWins = [], mode = 'region', hover = null;
+let newVersion = null;
+let delay = +(store.get('delay') || 0), analysis = null, panel = null, unchecked = new Set(), style = 'solid', folder = '';
+const t = k => TEXT[lang][k];
+
+const toolName = id => t(id === 'rect' ? 'rect' : id);
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-i]').forEach(e => e.textContent = t(e.dataset.i));
+  document.querySelectorAll('[data-tipkey]').forEach(e => { e.dataset.tip = t(e.dataset.tipkey); e.setAttribute('aria-label', e.dataset.tip); });
+  document.querySelectorAll('#bar [data-tool]').forEach(e => { e.dataset.tip = `${toolName(e.dataset.tool)} ${TOOLS.find(x => x[0] === e.dataset.tool)[1]}`; e.setAttribute('aria-label', e.dataset.tip); });
+  document.querySelectorAll('#moremenu [data-tool] span').forEach(e => e.textContent = toolName(e.parentElement.dataset.tool));
+  document.querySelectorAll('[data-lang]').forEach(e => e.classList.toggle('on', e.dataset.lang === lang));
+  $('#hint').textContent = (hotkey[1] ? t('hint') : t('nohint'))(hotkey[0]);
+  $('#delay').textContent = t('delay')(delay);
+  $('#delaynote').textContent = t('delay')(delay);
+  $('#hotkeytext').textContent = hotkey[0];
+  $('#foldertext').textContent = folder;
+  $('#update').hidden = !newVersion;
+  if (newVersion) $('#update').textContent = t('update')(newVersion);
+  const rows = [[hotkey[0], t('k_capture')], ['Ctrl+N', t('newcap')], ['Ctrl+C', t('copy')], ['Ctrl+S', t('save')], ['Ctrl+Shift+S', t('saveas')],
+    ['Ctrl+Z / Ctrl+Y', `${t('undo')} / ${t('redo')}`], ['Delete', t('k_delete')], [TOOLS.map(x => x[1]).join(' '), t('k_tool')], ['Esc', t('k_esc')], ['?', t('help')]];
+  $('#keylist').replaceChildren(...rows.map(r => {
+    const tr = document.createElement('tr');
+    r.forEach(c => tr.insertCell().textContent = c);
+    return tr;
+  }));
+  renderSide();
+}
+
+let toastTimer;
+function toast(msg) {
+  const e = $('#toast');
+  e.textContent = msg; e.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => e.hidden = true, 4000);
+}
+
+function setTool(name) {
+  commitText();
+  tool = name; selected = -1;
+  document.querySelectorAll('[data-tool]').forEach(e => e.classList.toggle('on', e.dataset.tool === name));
+  if (name === 'mosaic') toast(t('mosaicWarn'));
+  paint();
+}
+
+function paint() {
+  if (!base) return;
+  Draw.render(canvas, base, drag && drag.shape ? [...shapes, drag.shape] : shapes);
+  const ctx = canvas.getContext('2d');
+  const scale = canvas.width / (canvas.getBoundingClientRect().width || canvas.width);
+  ctx.save(); ctx.strokeStyle = '#007aff'; ctx.lineWidth = scale; ctx.setLineDash([6 * scale, 4 * scale]);
+  if (selected >= 0 && shapes[selected]) {
+    const b = Draw.bounds(shapes[selected]);
+    ctx.strokeRect(b.x - 4 * scale, b.y - 4 * scale, b.w + 8 * scale, b.h + 8 * scale);
+  }
+  if (drag && drag.crop) { const b = Draw.box(drag.crop); ctx.strokeRect(b.x, b.y, b.w, b.h); }
+  ctx.restore();
+}
+
+// 되돌리기는 (바탕 그림, 도형 목록) 한 벌을 통째로 기억한다. 자르기도 같은 방식으로 되돌린다.
+function change(next, nextBase = base) {
+  undoStack.push({ base, shapes });
+  if (undoStack.length > 100) undoStack.shift();
+  redoStack = []; shapes = next; if (nextBase !== base) { base = nextBase; dropAnalysis(); } paint();
+}
+function step(from, to) {
+  if (!from.length) return;
+  to.push({ base, shapes });
+  const before = base;
+  ({ base, shapes } = from.pop());
+  if (before !== base) dropAnalysis();
+  selected = -1; paint();
+}
+
+function point(e, el = canvas) {
+  const r = el.getBoundingClientRect();
+  return [(e.clientX - r.left) * el.width / r.width, (e.clientY - r.top) * el.height / r.height];
+}
+
+function commitText() {
+  if (textinput.hidden) return;
+  const value = textinput.value.trim();
+  textinput.hidden = true;
+  if (!value) return;
+  const s = JSON.parse(textinput.dataset.shape);
+  const ctx = canvas.getContext('2d');
+  ctx.font = `600 ${s.width * 7}px Pretendard, sans-serif`;
+  change([...shapes, { ...s, text: value, w: ctx.measureText(value).width }]);
+}
+
+canvas.addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  const [x, y] = point(e);
+  if (!textinput.hidden) { commitText(); return; }
+  if (tool === 'text') {
+    e.preventDefault();
+    const r = $('#stage').getBoundingClientRect();
+    textinput.dataset.shape = JSON.stringify({ type: 'text', x1: x, y1: y, color, width });
+    textinput.value = ''; textinput.hidden = false;
+    textinput.style.left = `${Math.min(e.clientX - r.left, r.width - 220)}px`;
+    textinput.style.top = `${e.clientY - r.top}px`;
+    textinput.focus();
+    return;
+  }
+  if (tool === 'number') {
+    const n = shapes.filter(s => s.type === 'number').reduce((m, s) => Math.max(m, s.n), 0) + 1;
+    change([...shapes, { type: 'number', x1: x, y1: y, n, color, width }]);
+    return;
+  }
+  canvas.setPointerCapture(e.pointerId);
+  if (tool === 'select') {
+    selected = Draw.hit(shapes, x, y, 8);
+    if (selected >= 0) drag = { from: [x, y], orig: shapes };
+  } else if (tool === 'crop') {
+    drag = { crop: { x1: x, y1: y, x2: x, y2: y } };
+  } else if (tool === 'pen' || tool === 'highlight') {
+    drag = { shape: { type: tool, points: [[x, y]], color: tool === 'highlight' && color === COLORS[0] ? '#ffcc00' : color, width } };
+  } else {
+    drag = { shape: { type: tool, x1: x, y1: y, x2: x, y2: y, color, width } };
+  }
+  paint();
+});
+
+canvas.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const [x, y] = point(e);
+  if (drag.orig) {
+    drag.moved = true;
+    shapes = drag.orig.map((s, i) => i === selected ? Draw.move(s, x - drag.from[0], y - drag.from[1]) : s);
+  } else {
+    const s = drag.shape || drag.crop;
+    if (s.points) s.points.push([x, y]); else { s.x2 = x; s.y2 = y; }
+  }
+  paint();
+});
+
+function endDrag() {
+  if (!drag) return;
+  const d = drag; drag = null;
+  if (d.orig) {
+    if (d.moved) { const next = shapes; shapes = d.orig; change(next); }
+  } else if (d.crop) {
+    const b = Draw.box(d.crop);
+    const x = Math.max(0, Math.round(b.x)), y = Math.max(0, Math.round(b.y));
+    const w = Math.min(base.width - x, Math.round(b.w)), h = Math.min(base.height - y, Math.round(b.h));
+    if (w >= 4 && h >= 4) change(shapes.map(s => Draw.move(s, -x, -y)), cut(base, x, y, w, h));
+    else paint();
+  } else {
+    const b = Draw.bounds(d.shape);
+    if (b.w > 2 || b.h > 2) change([...shapes, d.shape]); else paint();
+  }
+}
+canvas.addEventListener('pointerup', endDrag);
+canvas.addEventListener('pointercancel', endDrag);
+
+function cut(src, x, y, w, h) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  c.getContext('2d').drawImage(src, x, y, w, h, 0, 0, w, h);
+  return c;
+}
+
+function edit(image) {
+  base = image; shapes = []; undoStack = []; redoStack = []; selected = -1; drag = null;
+  textinput.hidden = true;
+  document.body.classList.add('has-shot');
+  $('#empty').hidden = true; canvas.hidden = false;
+  dropAnalysis();
+  $('#dims').textContent = `${image.width.toLocaleString()} × ${image.height.toLocaleString()}`;
+  paint();
+}
+
+// ---- 영역 선택 ----
+function paintOverlay() {
+  const ctx = overlay.getContext('2d');
+  ctx.drawImage(shotCanvas, 0, 0);
+  ctx.fillStyle = 'rgba(0,0,0,.4)';
+  ctx.fillRect(0, 0, overlay.width, overlay.height);
+  const scale = overlay.width / window.innerWidth;
+  ctx.font = `${14 * scale}px Pretendard, sans-serif`;
+  let label = t(mode === 'window' ? 'winguide' : 'guide'), lx = overlay.width / 2, ly = 32 * scale;
+  const box = mode === 'window' ? hover : sel;
+  if (box) {
+    const b = Draw.box(box);
+    if (b.w >= 1 && b.h >= 1) {
+      ctx.drawImage(shotCanvas, b.x, b.y, b.w, b.h, b.x, b.y, b.w, b.h);
+      ctx.strokeStyle = '#0a84ff'; ctx.lineWidth = 2 * scale; ctx.strokeRect(b.x, b.y, b.w, b.h);
+      label = `${Math.round(b.w)} × ${Math.round(b.h)}`;
+      lx = b.x + b.w / 2; ly = b.y > 40 * scale ? b.y - 20 * scale : b.y + b.h + 20 * scale;
+    }
+  }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const w = ctx.measureText(label).width + 24 * scale;
+  ctx.fillStyle = 'rgba(0,0,0,.8)'; ctx.fillRect(lx - w / 2, ly - 14 * scale, w, 28 * scale);
+  ctx.fillStyle = '#fff'; ctx.fillText(label, lx, ly);
+}
+
+function windowAt(x, y) {
+  const w = shotWins.find(w => x >= w.x && x < w.x + w.w && y >= w.y && y < w.y + w.h);
+  if (!w) return null;
+  return { x1: Math.max(0, w.x), y1: Math.max(0, w.y), x2: Math.min(shotCanvas.width, w.x + w.w), y2: Math.min(shotCanvas.height, w.y + w.h) };
+}
+
+async function onCaptured(kind) {
+  const bytes = await invoke('shot_png');
+  const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+  shotCanvas = cut(bmp, 0, 0, bmp.width, bmp.height);
+  $('#help').close(); $('#settings').close(); closePopups();
+  if (kind === 'full') {
+    closeOverlay(); edit(shotCanvas);
+  } else {
+    sel = null; hover = null; mode = kind;
+    shotWins = await invoke('shot_windows');
+    overlay.width = shotCanvas.width; overlay.height = shotCanvas.height;
+    overlay.hidden = false;
+    document.body.classList.add('selecting');
+    paintOverlay();
+  }
+  await invoke('show_ready');
+}
+
+function closeOverlay() {
+  overlay.hidden = true;
+  document.body.classList.remove('selecting');
+  sel = null;
+}
+
+async function finishSelection(b) {
+  const x = Math.round(b.x), y = Math.round(b.y), w = Math.round(b.w), h = Math.round(b.h);
+  store.set('last', JSON.stringify({ x, y, w, h }));
+  const image = cut(shotCanvas, x, y, w, h);
+  await invoke('leave_overlay', { hide: false });
+  closeOverlay(); edit(image);
+  await invoke('show_ready');
+}
+
+async function cancelSelection() {
+  await invoke('leave_overlay', { hide: true });
+  closeOverlay();
+}
+
+overlay.addEventListener('pointerdown', e => {
+  if (e.button === 2) { cancelSelection(); return; }
+  const [x, y] = point(e, overlay);
+  if (mode === 'window') {
+    const b = windowAt(x, y);
+    if (b) finishSelection(Draw.box(b));
+    return;
+  }
+  overlay.setPointerCapture(e.pointerId);
+  sel = { x1: x, y1: y, x2: x, y2: y };
+});
+overlay.addEventListener('pointermove', e => {
+  if (mode === 'window') { hover = windowAt(...point(e, overlay)); paintOverlay(); return; }
+  if (!sel) return;
+  [sel.x2, sel.y2] = point(e, overlay);
+  paintOverlay();
+});
+overlay.addEventListener('pointerup', () => {
+  if (!sel) return;
+  const b = Draw.box(sel);
+  if (b.w >= 4 && b.h >= 4) finishSelection(b); else { sel = null; paintOverlay(); }
+});
+overlay.addEventListener('contextmenu', e => e.preventDefault());
+
+function selectionKey(e) {
+  if (e.key === 'Escape') cancelSelection();
+  else if (e.key === 'Tab') { mode = mode === 'window' ? 'region' : 'window'; sel = hover = null; paintOverlay(); }
+  else if (e.key === 'Enter') finishSelection({ x: 0, y: 0, w: shotCanvas.width, h: shotCanvas.height });
+  else if (e.code === 'KeyR') {
+    const l = JSON.parse(store.get('last') || 'null');
+    if (l && l.x + l.w <= shotCanvas.width && l.y + l.h <= shotCanvas.height) finishSelection(l);
+  }
+}
+
+// ---- 내보내기 ----
+async function exportPng() {
+  commitText();
+  const out = document.createElement('canvas');
+  Draw.render(out, base, shapes);
+  const blob = await new Promise(r => out.toBlob(r, 'image/png'));
+  return new Uint8Array(await blob.arrayBuffer());
+}
+
+// ---- 자동 가림과 글자 인식 ----
+function dropAnalysis() { analysis = null; panel = null; unchecked.clear(); renderSide(); }
+
+async function openPanel(name) {
+  if (!base) return;
+  panel = panel === name ? null : name;
+  if (panel) setTool('select');
+  renderSide();
+  if (!panel || analysis) return;
+  const image = base;
+  analysis = 'loading'; renderSide();
+  const out = document.createElement('canvas');
+  Draw.render(out, image, []);
+  const blob = await new Promise(r => out.toBlob(r, 'image/png'));
+  try {
+    const result = await invoke('analyze', new Uint8Array(await blob.arrayBuffer()));
+    if (image === base) analysis = result;  // 그사이 자르거나 새로 캡처했으면 버린다
+  } catch (e) {
+    analysis = null; panel = null; throw e;
+  } finally { renderSide(); }
+}
+
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+
+function checkbox(checked, onchange) {
+  const c = el('input', { type: 'checkbox', checked });
+  c.addEventListener('change', () => onchange(c.checked));
+  return c;
+}
+
+function renderSide() {
+  const side = $('#side');
+  side.hidden = !panel;
+  document.querySelectorAll('[data-panel]').forEach(b => b.classList.toggle('on', b.dataset.panel === panel));
+  if (!panel) { requestAnimationFrame(paint); return; }
+  const kids = [el('h3', { textContent: t(panel === 'redact' ? 'redact' : 'ocr') })];
+  if (!analysis || analysis === 'loading') kids.push(el('p', { textContent: t('reading') }));
+  else if (analysis.ocr_error && panel === 'redact') kids.push(el('p', { textContent: t('failed')(analysis.ocr_error) }));
+  else if (panel === 'redact') kids.push(...redactPanel());
+  else kids.push(...textPanel());
+  if (analysis && analysis !== 'loading' && analysis.install_command) kids.push(el('div', { className: 'copytext', textContent: analysis.install_command }));
+  side.replaceChildren(...kids);
+  requestAnimationFrame(paint);
+}
+
+function redactPanel() {
+  const found = analysis.found;
+  if (!found.length) return [el('p', { textContent: t('none') }), el('p', { textContent: t('caution') })];
+  const kids = [el('p', { textContent: t('review') }), el('div', { className: 'row' }, el('b', { textContent: t('found') }), el('b', { textContent: found.length.toLocaleString() }))];
+  for (const kind of new Set(found.map(f => f.kind))) {
+    const items = found.map((f, i) => [f, i]).filter(([f]) => f.kind === kind);
+    const on = items.filter(([, i]) => !unchecked.has(i)).length;
+    const all = checkbox(on === items.length, v => { items.forEach(([, i]) => v ? unchecked.delete(i) : unchecked.add(i)); renderSide(); });
+    all.indeterminate = on > 0 && on < items.length;
+    kids.push(el('label', { className: 'redact-type' }, all, el('b', { textContent: items[0][0][`label_${lang}`] }), el('span', { textContent: items.length.toLocaleString() })));
+    for (const [f, i] of items) {
+      kids.push(el('label', { className: 'redact-item' }, checkbox(!unchecked.has(i), v => { v ? unchecked.delete(i) : unchecked.add(i); renderSide(); }),
+        el('span', { textContent: f.sure ? f.preview : `${f.preview} (${t('unsure')})` })));
+    }
+  }
+  const seg = el('div', { className: 'seg' }, ...['solid', 'mosaic'].map(s => {
+    const b = el('button', { textContent: t(s), className: s === style ? 'on' : '' });
+    b.addEventListener('click', e => { e.stopPropagation(); style = s; if (s === 'mosaic') toast(t('mosaicWarn')); renderSide(); });
+    return b;
+  }));
+  const apply = el('button', { className: 'btn primary', textContent: t('apply'), disabled: found.every((_, i) => unchecked.has(i)) });
+  apply.addEventListener('click', () => {
+    const add = found.filter((_, i) => !unchecked.has(i)).flatMap(f => f.rects).map(([x, y, w, h]) => ({ type: style, x1: x - 2, y1: y - 2, x2: x + w + 2, y2: y + h + 2, color, width }));
+    change([...shapes, ...add]);
+    toast(t('applied')(add.length));
+  });
+  kids.push(el('p', { textContent: t('style') }), seg, el('p', { textContent: t('caution') }), apply);
+  return kids;
+}
+
+// 상자를 줄로 묶어 읽는 순서의 글로 만든다
+function readText(lines) {
+  const rows = [];
+  for (const l of [...lines].sort((a, b) => a.rect[1] - b.rect[1])) {
+    const mid = l.rect[1] + l.rect[3] / 2;
+    const row = rows.find(r => Math.abs(r.mid - mid) < l.rect[3] / 2);
+    if (row) row.items.push(l); else rows.push({ mid, items: [l] });
+  }
+  return rows.map(r => r.items.sort((a, b) => a.rect[0] - b.rect[0]).map(l => l.text).join(' ')).join('\n');
+}
+
+function textPanel() {
+  const block = (title, text, empty) => {
+    if (!text) return [el('p', { textContent: empty })];
+    const b = el('button', { className: 'btn', textContent: t('copytext') });
+    b.addEventListener('click', () => invoke('copy_text', { text }).then(() => toast(t('copied')), e => toast(t('failed')(e))));
+    return [el('p', { textContent: title }), el('div', { className: 'copytext', textContent: text }), b];
+  };
+  const kids = analysis.ocr_error ? [el('p', { textContent: t('failed')(analysis.ocr_error) })] : block(t('result'), readText(analysis.lines), t('notext'));
+  if (analysis.codes.length) kids.push(...block(t('qr'), analysis.codes.join('\n'), ''));
+  return kids;
+}
+
+// ---- 동작 ----
+function applyTheme() {
+  const set = store.get('theme') || 'system';
+  document.documentElement.dataset.theme = set === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : set;
+  document.querySelectorAll('[data-theme-set]').forEach(b => b.classList.toggle('on', b.dataset.themeSet === set));
+}
+
+function closePopups() { document.querySelectorAll('.popup').forEach(p => p.hidden = true); }
+
+const capture = kind => { closePopups(); return invoke('start_capture', { mode: kind, delay }); };
+
+const ACTIONS = {
+  region: () => capture('region'),
+  undo: () => step(undoStack, redoStack),
+  redo: () => step(redoStack, undoStack),
+  copy: async () => { if (!base) return; await invoke('copy_image', await exportPng()); toast(t('copied')); },
+  save: async () => { if (!base) return; toast(t('saved')(await invoke('save_image', await exportPng()))); },
+  saveas: async () => { if (!base) return; const p = await invoke('save_image_as', await exportPng()); if (p) toast(t('saved')(p)); },
+  delay: () => { delay = { 0: 3, 3: 5, 5: 10 }[delay] || 0; store.set('delay', delay); applyLang(); },
+  check: async () => {
+    $('#updatestate').textContent = '';
+    try { newVersion = await invoke('update_check'); $('#updatestate').textContent = newVersion ? t('update')(newVersion) : t('latest'); }
+    catch (e) { $('#updatestate').textContent = t('failed')(e); }
+    applyLang();
+  },
+  install: async () => { toast(t('installing')); await invoke('update_install'); },
+  redact: () => openPanel('redact'),
+  ocr: () => openPanel('ocr'),
+  settings: () => { closePopups(); $('#settings').showModal(); },
+  help: () => { closePopups(); $('#help').showModal(); },
+};
+const run = name => Promise.resolve(ACTIONS[name]()).catch(e => toast(t('failed')(e)));
+
+document.addEventListener('click', e => {
+  const wrap = e.target.closest('.popup-wrap');
+  const b = e.target.closest('button');
+  const opener = b && b.dataset.popup;
+  document.querySelectorAll('.popup').forEach(p => { if (p.id !== opener && !(wrap && wrap.contains(p))) p.hidden = true; });
+  if (!b) return;
+  const d = b.dataset;
+  if (opener) { const p = $(`#${opener}`); p.hidden = !p.hidden; if (!p.hidden) keepInside(p); }
+  if (d.act) { if (d.act !== 'undo' && d.act !== 'redo') commitText(); run(d.act); }
+  if (d.cap) capture(d.cap).catch(err => toast(t('failed')(err)));
+  if (d.tool) { setTool(d.tool); closePopups(); }
+  if (d.lang) { lang = d.lang; store.set('lang', lang); applyLang(); }
+  if (d.themeSet) { store.set('theme', d.themeSet); applyTheme(); }
+  if (d.color) {
+    color = d.color;
+    showColor();
+    if (selected >= 0) change(shapes.map((s, i) => i === selected ? { ...s, color } : s));
+  }
+  b.blur();
+});
+
+// 창 오른쪽을 넘는 팝업은 왼쪽으로 당긴다
+function keepInside(p) {
+  p.style.left = '0';
+  const over = p.getBoundingClientRect().right - window.innerWidth + 8;
+  if (over > 0) p.style.left = `${-over}px`;
+}
+
+function showColor() {
+  $('#current').style.background = color;
+  document.querySelectorAll('[data-color]').forEach(x => x.classList.toggle('on', x.dataset.color === color));
+}
+
+document.addEventListener('keydown', e => {
+  if (!overlay.hidden) { e.preventDefault(); selectionKey(e); return; }
+  if (e.target === textinput) {
+    if (e.key === 'Enter' && !e.isComposing) commitText();
+    if (e.key === 'Escape') textinput.hidden = true;
+    return;
+  }
+  if ($('#help').open || $('#settings').open) return;
+  const key = e.code.startsWith('Key') ? e.code.slice(3) : e.key;  // 한글 입력 상태에서도 동작
+  if (e.ctrlKey || e.metaKey) {
+    const act = { N: 'region', C: 'copy', S: e.shiftKey ? 'saveas' : 'save', Z: e.shiftKey ? 'redo' : 'undo', Y: 'redo' }[key];
+    // 패널에서 글자를 끌어 선택했으면 그 글자를 복사한다
+    if (act === 'copy' && !getSelection().isCollapsed) return;
+    if (act) { e.preventDefault(); run(act); }
+    return;
+  }
+  if (e.key === '?') { run('help'); return; }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && selected >= 0) {
+    const i = selected; selected = -1;
+    change(shapes.filter((_, n) => n !== i));
+    return;
+  }
+  if (e.key === 'Escape') {
+    if (document.querySelector('.popup:not([hidden])')) closePopups();
+    else if (panel) { panel = null; renderSide(); }
+    else if (selected >= 0) { selected = -1; paint(); }
+    else invoke('leave_overlay', { hide: true });
+    return;
+  }
+  const found = TOOLS.find(x => x[1] === key);
+  if (found && base) setTool(found[0]);
+});
+
+// 툴팁은 버튼 위에, 위에 자리가 없으면 아래에 둔다
+document.addEventListener('pointerover', e => {
+  const el = e.target.closest('[data-tip]'), tip = $('#tip');
+  if (!el) { tip.hidden = true; return; }
+  tip.textContent = el.dataset.tip; tip.hidden = false;
+  const r = el.getBoundingClientRect(), h = tip.offsetHeight;
+  tip.style.left = `${Math.min(r.left, window.innerWidth - tip.offsetWidth - 4)}px`;
+  tip.style.top = `${r.top - h - 4 < 0 ? r.bottom + 4 : r.top - h - 4}px`;
+});
+
+document.querySelectorAll('[data-icon]').forEach(e => e.innerHTML = svg(e.dataset.icon));
+$('#tools').replaceChildren(...BAR.map(id => {
+  const tool = TOOLS.find(x => x[0] === id);
+  const b = el('button', { className: 'icon', innerHTML: svg(tool ? tool[2] : id) });
+  if (tool) b.dataset.tool = id;
+  else { b.dataset.act = id; b.dataset.tipkey = id; if (id === 'redact' || id === 'ocr') b.dataset.panel = id; }
+  return b;
+}));
+$('#moremenu').replaceChildren(el('b', { textContent: '' }), ...MORE.map(id => {
+  const b = el('button', { innerHTML: svg(TOOLS.find(x => x[0] === id)[2]) }, el('span'));
+  b.dataset.tool = id;
+  return b;
+}));
+$('#moremenu b').dataset.i = 'more';
+$('#colors').replaceChildren(...COLORS.map(c => {
+  const b = el('button', { className: 'swatch', ariaLabel: c });
+  b.dataset.color = c; b.style.background = c;
+  return b;
+}));
+showColor();
+$('#size').value = width;
+$('#sizeout').textContent = `${width} px`;
+$('#size').addEventListener('input', e => { width = +e.target.value; store.set('width', width); $('#sizeout').textContent = `${width} px`; });
+window.addEventListener('resize', () => overlay.hidden ? paint() : paintOverlay());
+
+applyTheme();
+applyLang();
+setTool('arrow');
+window.__TAURI__.event.listen('captured', e => onCaptured(e.payload).catch(err => { closeOverlay(); invoke('leave_overlay', { hide: false }); invoke('show_ready'); toast(t('failed')(err)); }));
+window.__TAURI__.event.listen('capture-error', e => toast(t('failed')(e.payload)));
+invoke('hotkey_status').then(h => { hotkey = h; applyLang(); });
+invoke('save_folder').then(f => { folder = f; applyLang(); });
+invoke('app_version').then(v => $('#version').textContent = v);
+// 켤 때 한 번 확인한다. 실패하면(오프라인 등) 조용히 넘어가고 설정에서 다시 확인할 수 있다.
+invoke('update_check').then(v => { newVersion = v; applyLang(); }, () => {});

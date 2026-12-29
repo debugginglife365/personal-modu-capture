@@ -1,0 +1,28 @@
+[package]
+name = "modu-capture"
+version = "0.2.0"
+edition = "2021"
+license = "GPL-3.0-only"
+description = "모두의 캡쳐 (Tauri 2)"
+
+[workspace]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-updater = "2"
+serde = { version = "1", features = ["derive"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+arboard = "3"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+modu-redact = { path = "../crates/redact" }
+serde_json = "1"
+
+# Ubuntu 캡처는 portal로 따로 만든다(0단계 확인 뒤)
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+xcap = "0.11"

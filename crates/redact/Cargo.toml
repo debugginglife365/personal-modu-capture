@@ -1,0 +1,45 @@
+[package]
+name = "modu-redact"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+description = "모두의 캡쳐 엔진: 개인정보 인식, 한·영 OCR, QR·바코드"
+publish = false
+
+# src-tauri와 따로 빌드되도록 독립 workspace로 둔다
+[workspace]
+
+[features]
+default = ["ocr", "code"]
+# Windows=Windows.Media.Ocr, macOS=Vision, Linux=PaddleOCR(후보)
+ocr = ["dep:image", "dep:windows", "dep:objc2", "dep:objc2-foundation", "dep:objc2-vision", "dep:ort"]
+code = ["dep:rxing", "dep:image"]
+
+[dependencies]
+regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl", "unicode-case"] }
+image = { version = "0.25", default-features = false, optional = true }
+rxing = { version = "0.9", default-features = false, features = ["decoders", "encoders", "encoding_rs", "full_barcode_format_support", "multi_barcode_readers"], optional = true }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Foundation", "Foundation_Collections", "Globalization", "Graphics_Imaging", "Media_Ocr", "Storage_Streams"], optional = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+image = { version = "0.25", default-features = false, features = ["bmp"], optional = true }
+objc2 = { version = "0.6", optional = true }
+objc2-foundation = { version = "0.3", optional = true }
+objc2-vision = { version = "0.3", optional = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# ONNX Runtime 파일은 실행할 때 불러온다. 빌드 중 내려받기(download-binaries)는 쓰지 않는다.
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "api-24"], optional = true }
+
+[dev-dependencies]
+ab_glyph = "0.2"
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[[example]]
+name = "redact_eval"
+required-features = ["ocr", "code"]
+
+[profile.dev.package."*"]
+opt-level = 2

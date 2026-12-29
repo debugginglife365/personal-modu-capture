@@ -6,3 +6,6 @@ dist/
 *.onnx
 docs/*.png
 probe/result.txt
+src-tauri/gen/
+docs/design/
+docs/ENGINE_BRIEF.md

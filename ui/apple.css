@@ -1,0 +1,15 @@
+/* design-kit: 애플 감성 공통 기준. 고칠 때는 design-kit에서 고치고 sync.py로 복사한다. */
+@font-face{font-family:"Pretendard";font-weight:45 920;font-style:normal;font-display:swap;src:url("PretendardVariable.woff2") format("woff2-variations")}
+:root{
+  --ad-font:-apple-system,BlinkMacSystemFont,"Pretendard","Noto Sans KR",system-ui,sans-serif;
+  --ad-bg:#f2f2f7;--ad-card:#fff;--ad-raised:#fff;--ad-fill:#e6e6eb;--ad-line:#e0e0e5;--ad-text:#1c1c1e;--ad-sub:#6c6c70;--ad-faint:#aeaeb2;
+  --ad-blue:#007aff;--ad-green:#34c759;--ad-orange:#ff9500;--ad-red:#ff3b30;
+  --ad-seg-on:#fff;--ad-bar:rgba(242,242,247,.78);
+  --ad-r-card:22px;--ad-r-box:14px;--ad-r-pill:999px;
+}
+[data-theme=dark]{
+  --ad-bg:#000;--ad-card:#1c1c1e;--ad-raised:#2c2c2e;--ad-fill:#2c2c2e;--ad-line:#38383a;--ad-text:#fff;--ad-sub:#98989f;--ad-faint:#636366;
+  --ad-blue:#0a84ff;--ad-green:#30d158;--ad-orange:#ff9f0a;--ad-red:#ff453a;
+  --ad-seg-on:#636366;--ad-bar:rgba(0,0,0,.72);
+  color-scheme:dark;
+}

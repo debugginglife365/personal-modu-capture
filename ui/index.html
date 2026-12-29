@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>모두의 캡쳐</title>
+<link rel="stylesheet" href="apple.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header id="top">
+  <span class="brand" data-i="brand"></span>
+  <div class="popup-wrap">
+    <button class="btn" data-popup="capmenu" data-i="newcap"></button>
+    <div class="popup menu" id="capmenu" hidden>
+      <b data-i="newcap"></b>
+      <button data-cap="region" data-i="region"></button>
+      <button data-cap="window" data-i="window"></button>
+      <button data-cap="full" data-i="full"></button>
+      <button data-act="delay" id="delay"></button>
+    </div>
+  </div>
+  <span class="spacer"></span>
+  <button class="btn primary" data-act="install" id="update" hidden></button>
+  <button class="btn edit" data-act="saveas" data-i="saveas"></button>
+  <button class="icon" data-act="settings" data-icon="settings" data-tipkey="settings"></button>
+  <button class="icon" data-act="help" data-icon="help" data-tipkey="keys"></button>
+  <button class="btn edit" data-act="save" data-i="save"></button>
+  <button class="btn primary edit" data-act="copy" data-i="copy"></button>
+</header>
+<div id="bar" class="edit">
+  <div id="tools"></div>
+  <div class="popup-wrap">
+    <button class="stylebtn" data-popup="stylemenu"><span id="current"></span><span data-i="size"></span></button>
+    <div class="popup palette" id="stylemenu" hidden>
+      <b data-i="color"></b>
+      <div id="colors"></div>
+      <label class="widthrow"><span data-i="size"></span><input id="size" type="range" min="1" max="12" value="4"><output id="sizeout"></output></label>
+    </div>
+  </div>
+  <div class="popup-wrap">
+    <button class="icon" data-popup="moremenu" data-icon="more" data-tipkey="more"></button>
+    <div class="popup menu" id="moremenu" hidden></div>
+  </div>
+</div>
+<div id="work">
+  <main id="stage">
+    <div id="empty">
+      <div class="emptyicon" data-icon="region"></div>
+      <h1 data-i="emptytitle"></h1>
+      <p id="hint"></p>
+      <div class="actions">
+        <button class="btn primary" data-cap="region" data-i="region"></button>
+        <button class="btn" data-cap="window" data-i="window"></button>
+        <button class="btn" data-cap="full" data-i="full"></button>
+      </div>
+    </div>
+    <canvas id="canvas" hidden></canvas>
+    <input id="textinput" type="text" hidden>
+  </main>
+  <aside id="side" hidden></aside>
+</div>
+<footer id="foot"><span id="dims"></span><span id="delaynote"></span></footer>
+<canvas id="overlay" hidden></canvas>
+<div id="toast" role="status" hidden></div>
+<div id="tip" hidden></div>
+<dialog id="help">
+  <h2 data-i="keys"></h2>
+  <table id="keylist"></table>
+  <form method="dialog"><button class="btn" data-i="close"></button></form>
+</dialog>
+<dialog id="settings">
+  <h2 data-i="settings"></h2>
+  <div class="setting"><b data-i="language"></b><div class="seg"><button data-lang="ko">한국어</button><button data-lang="en">English</button></div></div>
+  <div class="setting"><b data-i="theme"></b><div class="seg"><button data-theme-set="system" data-i="system"></button><button data-theme-set="light" data-i="light"></button><button data-theme-set="dark" data-i="dark"></button></div></div>
+  <div class="setting"><b data-i="k_capture"></b><span id="hotkeytext"></span></div>
+  <div class="setting"><b data-i="folder"></b><span id="foldertext"></span></div>
+  <div class="setting"><b data-i="version"></b><span><span id="version"></span> <button class="btn" data-act="check" data-i="check"></button></span></div>
+  <p id="updatestate"></p>
+  <form method="dialog"><button class="btn" data-i="close"></button></form>
+</dialog>
+<script src="icons.js"></script>
+<script src="draw.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

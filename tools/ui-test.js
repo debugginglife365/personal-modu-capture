@@ -1,0 +1,112 @@
+// 화면 동작 시험: 백엔드를 가짜로 두고 헤드리스 Chrome으로 조작한다.
+// 실행: node tools/ui-test.js <캡처를 둘 폴더>
+const { chromium } = require(process.env.PLAYWRIGHT || 'playwright-core');
+const http = require('http'), fs = require('fs'), path = require('path');
+const root = path.join(__dirname, '../ui'), out = process.argv[2] || '.';
+fs.mkdirSync(out, { recursive: true });
+const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.woff2': 'font/woff2' };
+const srv = http.createServer((q, r) => {
+  if (q.url === '/favicon.ico') { r.statusCode = 204; return r.end(); }
+  const f = path.join(root, q.url === '/' ? 'index.html' : path.basename(q.url));
+  r.setHeader('content-type', types[path.extname(f)] || 'application/octet-stream');
+  r.end(fs.readFileSync(f));
+}).listen(8791, '127.0.0.1');
+let failed = 0;
+const check = (name, ok, extra = '') => { if (!ok) failed++; console.log(ok ? 'PASS' : 'FAIL', name, extra); };
+(async () => {
+  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
+  const p = await b.newPage({ viewport: { width: 1100, height: 740 } });
+  p.setDefaultTimeout(8000);
+  const errors = [];
+  p.on('pageerror', e => errors.push(e.message));
+  p.on('console', m => m.type() === 'error' && errors.push(m.text()));
+  await p.addInitScript(() => {
+    window.calls = []; const on = {};
+    window.__TAURI__ = {
+      event: { listen: (n, f) => { on[n] = f; } },
+      core: { invoke: async (cmd, arg) => {
+        calls.push([cmd, arg instanceof Uint8Array ? arg.length : arg]);
+        if (cmd === 'hotkey_status') return ['Ctrl+Shift+X', true];
+        if (cmd === 'app_version') return '0.2.0';
+        if (cmd === 'update_check') return '0.3.0';
+        if (cmd === 'save_folder') return 'C:\\Users\\tester\\Pictures\\모두의 캡쳐';
+        if (cmd === 'save_image') return 'C:\\Users\\tester\\Pictures\\모두의 캡쳐\\캡쳐_100000.png';
+        if (cmd === 'shot_windows') return [{ x: 200, y: 100, w: 800, h: 500 }, { x: 0, y: 0, w: 1600, h: 900 }];
+        if (cmd === 'analyze') return { lines: [{ text: '이름: 홍길동', rect: [100, 210, 260, 40] }, { text: '전화: 010-0000-0000', rect: [100, 300, 380, 40] }],
+          found: [{ kind: 'phone', label_ko: '전화번호', label_en: 'Phone', sure: true, preview: '010-****-**00', rects: [[200, 300, 280, 45]] },
+            { kind: 'account', label_ko: '계좌번호', label_en: 'Bank account', sure: false, preview: '123-**-****90', rects: [[200, 390, 200, 45]] }],
+          codes: ['https://example.com'], ocr_error: null, install_command: null };
+        if (cmd === 'shot_png') {
+          const c = document.createElement('canvas'); c.width = 1600; c.height = 900;
+          const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 1600, 900);
+          x.fillStyle = '#222'; x.font = '40px sans-serif';
+          ['고객 정보 (가짜 예시)', '이름: 홍길동', '전화: 010-0000-0000', '메모: 내일 다시 연락'].forEach((s, i) => x.fillText(s, 100, 150 + i * 90));
+          return new Uint8Array(await (await new Promise(r => c.toBlob(r))).arrayBuffer());
+        }
+      } },
+    };
+    window.emit = (n, payload) => on[n]({ payload });
+  });
+  await p.goto('http://127.0.0.1:8791/');
+  const shot = n => p.screenshot({ path: path.join(out, n + '.png') });
+  const state = () => p.evaluate(() => ({ n: shapes.length, types: shapes.map(s => s.type), size: base && [base.width, base.height] }));
+  const drag = async (a, c) => { await p.mouse.move(...a); await p.mouse.down(); await p.mouse.move(...c, { steps: 5 }); await p.mouse.up(); };
+  const capture = async kind => { await p.evaluate(k => emit('captured', k), kind); if (kind !== 'full') await p.waitForSelector('#overlay:not([hidden])'); };
+  await shot('empty');
+  check('update button', await p.locator('#update').innerText() === '새 버전 0.3.0 설치');
+  check('empty: no toolbar', await p.evaluate(() => getComputedStyle(document.querySelector('#bar')).display === 'none'));
+  await capture('region');
+  await drag([40, 60], [700, 450]);
+  await p.waitForSelector('#canvas:not([hidden])'); await p.waitForTimeout(150);
+  let s = await state(); check('region crop', s.size[0] === 960, JSON.stringify(s.size));
+  await capture('full'); await p.waitForTimeout(200);
+  s = await state(); check('full', s.size[0] === 1600, JSON.stringify(s.size));
+  const box = await p.locator('#canvas').boundingBox();
+  const at = (fx, fy) => [box.x + box.width * fx, box.y + box.height * fy];
+  const key = k => p.keyboard.press(k);
+  await key('a'); await drag(at(.8, .2), at(.55, .3));
+  await key('r'); await drag(at(.05, .08), at(.6, .2));
+  await key('o'); await drag(at(.6, .6), at(.8, .8));
+  await key('h'); await drag(at(.08, .26), at(.4, .26));
+  await key('m'); await drag(at(.08, .42), at(.62, .52));
+  await key('b'); await drag(at(.08, .7), at(.45, .8));
+  await key('n'); await p.mouse.click(...at(.7, .45)); await p.mouse.click(...at(.8, .45));
+  await key('t'); await p.mouse.click(...at(.55, .9)); await p.keyboard.type('확인 필요'); await key('Enter');
+  s = await state(); check('9 shapes', s.n === 9, s.types.join());
+  await shot('editor-light');
+  await key('Control+z'); check('undo', (await state()).n === 8);
+  await key('Control+y'); check('redo', (await state()).n === 9);
+  await key('v'); await p.mouse.click(...at(.7, .7)); await key('Delete');
+  s = await state(); check('delete selected', s.n === 8 && !s.types.includes('ellipse'), s.types.join());
+  await key('c'); await drag(at(0, 0), at(.5, 1));
+  s = await state(); check('crop', Math.abs(s.size[0] - 800) <= 3, JSON.stringify(s.size));
+  await key('Control+z'); check('undo crop', (await state()).size[0] === 1600);
+  await key('Control+c'); await key('Control+s'); await key('Control+Shift+S'); await p.waitForTimeout(300);
+  const c = await p.evaluate(() => calls.filter(x => /copy_image|save_image/.test(x[0])));
+  check('copy/save calls', c.length === 3 && c.every(x => x[1] > 1000), JSON.stringify(c));
+  const before = (await state()).n;
+  await p.click('[data-panel=redact]'); await p.waitForSelector('.redact-item'); await p.waitForTimeout(100); await shot('redact');
+  await p.locator('.redact-item input').nth(1).uncheck(); await p.click('#side .btn.primary');
+  s = await state(); check('redact selected only', s.n === before + 1 && s.types.at(-1) === 'solid', s.types.join());
+  await p.click('[data-panel=ocr]'); await p.waitForSelector('.copytext'); await shot('ocr');
+  await p.locator('#side .btn').first().click(); check('copy text', await p.evaluate(() => calls.some(x => x[0] === 'copy_text' && x[1].text.includes('홍길동\n전화'))));
+  await p.click('[data-popup=stylemenu]'); await shot('style');
+  await p.click('[data-popup=moremenu]'); await shot('more');
+  await p.click('#moremenu [data-tool=mosaic]'); check('more tool', await p.evaluate(() => tool === 'mosaic'));
+  await p.click('[data-popup=capmenu]'); await p.click('#delay'); await shot('capmenu'); await p.click('#capmenu [data-cap=window]');
+  check('window capture with delay', await p.evaluate(() => calls.some(x => x[0] === 'start_capture' && x[1].mode === 'window' && x[1].delay === 3)));
+  await p.click('[data-act=settings]'); await p.click('[data-theme-set=dark]'); await p.click('[data-lang=en]'); await shot('settings');
+  await key('Escape'); await shot('editor-dark-en');
+  await p.click('[data-act=help]'); await shot('help'); await key('Escape');
+  await p.setViewportSize({ width: 760, height: 480 }); await p.waitForTimeout(150); await shot('small');
+  const dim = await p.evaluate(() => [document.querySelector('#bar').offsetHeight, document.querySelector('#top').scrollWidth]);
+  check('small window: one row', dim[0] < 56 && dim[1] <= 760, dim.join());
+  await capture('region'); await key('r'); await p.waitForTimeout(250); check('R last region', (await state()).size[0] === 960);
+  await capture('window'); await p.mouse.move(250, 120); await shot('window-pick'); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(250);
+  s = await state(); check('window pick', s.size[0] === 800 && s.size[1] === 500, JSON.stringify(s.size));
+  await capture('region'); await key('Escape'); await p.waitForTimeout(100);
+  check('esc cancels', await p.evaluate(() => overlay.hidden && calls.some(x => x[0] === 'leave_overlay' && x[1].hide)));
+  check('no page errors', !errors.length, JSON.stringify(errors));
+  console.log(failed ? `${failed} FAILED` : 'ALL PASS');
+  await b.close(); srv.close();
+})().catch(e => { console.error(e.message.slice(0, 600)); process.exit(1); });

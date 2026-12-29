@@ -1,0 +1,74 @@
+/* 승인된 시안(docs/design/mockup.html)의 치수를 따른다. 색은 --ad-* 변수만 쓴다. */
+:root{--ad-inverse:#fff;--ad-shadow:rgba(0,0,0,.12)}
+[data-theme=dark]{--ad-shadow:rgba(0,0,0,.35)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden}
+body{display:flex;flex-direction:column;background:var(--ad-bg);color:var(--ad-text);font:14px/1.45 var(--ad-font);user-select:none}
+[hidden]{display:none!important}
+body:not(.has-shot) .edit{display:none!important}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:transparent}
+button:focus-visible{outline:2px solid var(--ad-blue);outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.btn{border-radius:999px;background:var(--ad-fill);padding:7px 12px;white-space:nowrap}
+.btn.primary{background:var(--ad-blue);color:var(--ad-inverse)}
+.icon{width:34px;height:34px;flex:none;display:inline-flex;align-items:center;justify-content:center;border-radius:9px}
+.icon:hover,.icon.on{background:var(--ad-fill)}
+.icon.on{color:var(--ad-blue)}
+.spacer{flex:1}
+#top{height:54px;flex:none;display:flex;align-items:center;gap:12px;padding:0 16px;background:var(--ad-card);border-bottom:1px solid var(--ad-line)}
+.brand{font-weight:700;white-space:nowrap}
+#bar{flex:none;display:flex;align-items:center;gap:2px;padding:8px 12px;background:var(--ad-card);border-bottom:1px solid var(--ad-line)}
+#tools{display:flex;gap:2px}
+.popup-wrap{position:relative;flex:none}
+.popup{position:absolute;z-index:40;top:calc(100% + 8px);left:0;min-width:180px;background:var(--ad-raised);border:1px solid var(--ad-line);border-radius:14px;padding:10px;box-shadow:0 8px 24px var(--ad-shadow)}
+.popup b{display:block;padding:4px 7px 8px;font-size:12px}
+.popup.menu button{display:flex;align-items:center;gap:8px;width:100%;border-radius:8px;text-align:left;padding:8px;white-space:nowrap}
+.popup.menu button:hover{background:var(--ad-fill)}
+.stylebtn{display:flex;align-items:center;gap:6px;background:var(--ad-fill);border-radius:8px;height:34px;padding:0 8px;white-space:nowrap}
+#current{width:14px;height:14px;border-radius:50%;border:1px solid var(--ad-line)}
+.palette{min-width:230px}
+#colors{display:flex;gap:6px}
+.swatch{width:22px;height:22px;border-radius:50%;border:1px solid var(--ad-line)!important;padding:0}
+.swatch.on{outline:2px solid var(--ad-blue);outline-offset:2px}
+.widthrow{display:flex;align-items:center;gap:8px;margin:12px 4px 2px}
+.widthrow input{width:110px;accent-color:var(--ad-blue)}
+#work{flex:1;min-height:0;display:flex}
+#stage{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;padding:28px;position:relative}
+#canvas{max-width:100%;max-height:100%;box-shadow:0 4px 18px var(--ad-shadow);cursor:crosshair;touch-action:none}
+#empty{text-align:center;max-width:380px}
+#empty h1{font-size:20px;margin:0 0 8px}
+#empty p{color:var(--ad-sub);margin:0 0 22px}
+.emptyicon{width:64px;height:64px;border-radius:20px;background:var(--ad-fill);display:grid;place-items:center;margin:0 auto 20px;color:var(--ad-blue)}
+.emptyicon svg{width:30px;height:30px}
+.actions{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+#side{width:260px;flex:none;background:var(--ad-card);border-left:1px solid var(--ad-line);padding:20px;overflow:auto}
+#side h3{margin:0;font-size:16px}
+#side p{font-size:12px;margin:6px 0 10px;color:var(--ad-sub)}
+.row{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--ad-line)}
+.redact-type,.redact-item{display:flex;align-items:center;gap:6px;padding:4px 0;font-size:12px}
+.redact-type span{margin-left:auto}
+.redact-item{padding-left:18px;color:var(--ad-sub)}
+.redact-item span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+input[type=checkbox]{accent-color:var(--ad-blue)}
+.seg{display:flex;gap:2px;background:var(--ad-fill);border-radius:999px;padding:2px}
+.seg button{border-radius:999px;padding:5px 12px;white-space:nowrap}
+.seg button.on{background:var(--ad-seg-on)}
+.copytext{white-space:pre-wrap;word-break:break-all;user-select:text;background:var(--ad-bg);border-radius:14px;padding:10px;font-size:13px;margin-bottom:10px;max-height:40vh;overflow:auto}
+#foot{flex:none;display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--ad-line);background:var(--ad-card);padding:8px 16px;color:var(--ad-sub);font-size:12px}
+#textinput{position:absolute;background:var(--ad-card);border:1px solid var(--ad-blue);border-radius:6px;padding:4px 8px;min-width:200px}
+#overlay{position:fixed;inset:0;width:100vw;height:100vh;cursor:crosshair;z-index:100;touch-action:none}
+body.selecting>:not(#overlay){visibility:hidden}
+#toast{position:fixed;left:50%;bottom:48px;transform:translateX(-50%);max-width:90%;background:var(--ad-text);color:var(--ad-bg);border-radius:14px;padding:8px 16px;word-break:break-all;z-index:60}
+#tip{position:fixed;background:var(--ad-text);color:var(--ad-bg);border-radius:7px;padding:6px 9px;font-size:11px;white-space:nowrap;pointer-events:none;z-index:70}
+dialog{background:var(--ad-card);color:var(--ad-text);border:1px solid var(--ad-line);border-radius:20px;padding:24px;min-width:380px;max-width:90vw}
+dialog::backdrop{background:var(--ad-shadow)}
+dialog h2{margin:0 0 12px;font-size:18px}
+dialog td{padding:5px 20px 5px 0}
+dialog td:first-child{color:var(--ad-sub);white-space:nowrap}
+dialog form{text-align:right;margin-top:16px}
+.setting{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:10px 0;border-bottom:1px solid var(--ad-line)}
+.setting b{font-weight:500;white-space:nowrap}
+.setting>span{color:var(--ad-sub);text-align:right;word-break:break-all}
+@media(max-width:860px){#side{width:220px;padding:14px}#stage{padding:16px}#top{gap:6px;padding:0 10px}#top .btn{padding:7px 9px;font-size:13px}.brand{display:none}.icon{width:32px}#tools,#bar{gap:0}}

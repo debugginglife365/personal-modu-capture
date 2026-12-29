@@ -1,0 +1,453 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+use std::{borrow::Cow, io::Cursor, path::PathBuf, sync::Mutex, time::Duration};
+
+use image::{codecs::png, ImageEncoder, RgbaImage};
+use modu_redact::{code, detect, ocr, Confidence, TextBox};
+use serde::Serialize;
+use tauri::{
+    menu::{Menu, MenuItem},
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    AppHandle, Emitter, Manager, PhysicalPosition, State, WindowEvent,
+};
+use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+use tauri_plugin_updater::UpdaterExt;
+
+const HOTKEY: &str = "Ctrl+Shift+X";
+
+#[derive(Default)]
+struct Shot {
+    png: Mutex<Vec<u8>>,
+    busy: Mutex<bool>,
+    hotkey_ok: Mutex<bool>,
+    /// 마지막 캡처 때 보이던 창(모니터 기준 좌표, 앞에서 뒤 순서)
+    windows: Mutex<Vec<WinRect>>,
+}
+
+#[derive(Clone, Serialize)]
+struct WinRect {
+    x: i32,
+    y: i32,
+    w: u32,
+    h: u32,
+}
+
+type R<T> = Result<T, String>;
+fn s<E: std::fmt::Display>(e: E) -> String {
+    e.to_string()
+}
+
+fn encode_png(img: &RgbaImage) -> R<Vec<u8>> {
+    let mut out = Vec::new();
+    png::PngEncoder::new_with_quality(&mut out, png::CompressionType::Fast, png::FilterType::Sub)
+        .write_image(img, img.width(), img.height(), image::ExtendedColorType::Rgba8)
+        .map_err(s)?;
+    Ok(out)
+}
+
+/// 커서가 있는 모니터를 찍고 창을 그 모니터에 전체 화면으로 띄운다.
+/// mode: "region"·"window"면 화면에서 고르고, "full"이면 바로 편집기로 간다.
+fn capture(app: &AppHandle, mode: &'static str, delay: u64) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let state = app.state::<Shot>();
+        {
+            let mut busy = state.busy.lock().unwrap();
+            if *busy {
+                return;
+            }
+            *busy = true;
+        }
+        if let Err(e) = capture_inner(&app, mode, delay) {
+            show(&app);
+            let _ = app.emit("capture-error", e);
+        }
+        *state.busy.lock().unwrap() = false;
+    });
+}
+
+fn capture_inner(app: &AppHandle, mode: &str, delay: u64) -> R<()> {
+    let win = app.get_webview_window("main").ok_or("no window")?;
+    if win.is_visible().map_err(s)? {
+        win.hide().map_err(s)?;
+        // 창이 사라지는 효과가 끝나야 캡처에 남지 않는다
+        std::thread::sleep(Duration::from_millis(300));
+    }
+    std::thread::sleep(Duration::from_secs(delay));
+    let (img, origin) = grab(app)?;
+    *app.state::<Shot>().windows.lock().unwrap() = list_windows(origin);
+    *app.state::<Shot>().png.lock().unwrap() = encode_png(&img)?;
+    if mode != "full" {
+        win.set_position(origin).map_err(s)?;
+        win.set_fullscreen(true).map_err(s)?;
+    } else {
+        win.set_fullscreen(false).map_err(s)?;
+    }
+    // 화면이 새 그림을 그린 뒤 show_ready를 부른다
+    app.emit("captured", mode).map_err(s)
+}
+
+/// 커서가 있는 모니터의 그림과 왼쪽 위 좌표.
+#[cfg(not(target_os = "linux"))]
+fn grab(app: &AppHandle) -> R<(RgbaImage, PhysicalPosition<i32>)> {
+    use xcap::Monitor;
+    let cursor = app.cursor_position().map_err(s)?;
+    let monitor = match Monitor::from_point(cursor.x as i32, cursor.y as i32) {
+        Ok(m) => m,
+        Err(_) => Monitor::all().map_err(s)?.into_iter().next().ok_or("no monitor")?,
+    };
+    let origin = PhysicalPosition::new(monitor.x().map_err(s)?, monitor.y().map_err(s)?);
+    Ok((monitor.capture_image().map_err(s)?, origin))
+}
+
+#[cfg(not(target_os = "linux"))]
+fn list_windows(origin: PhysicalPosition<i32>) -> Vec<WinRect> {
+    let me = std::process::id();
+    xcap::Window::all()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|w| w.pid().is_ok_and(|p| p != me) && !w.is_minimized().unwrap_or(true))
+        .filter_map(|w| {
+            let r = WinRect { x: w.x().ok()? - origin.x, y: w.y().ok()? - origin.y, w: w.width().ok()?, h: w.height().ok()? };
+            (r.w > 40 && r.h > 40).then_some(r)
+        })
+        .collect()
+}
+
+#[cfg(target_os = "linux")]
+fn list_windows(_: PhysicalPosition<i32>) -> Vec<WinRect> {
+    Vec::new()
+}
+
+#[cfg(target_os = "linux")]
+fn grab(_: &AppHandle) -> R<(RgbaImage, PhysicalPosition<i32>)> {
+    Err("Ubuntu 캡처는 아직 만들지 않았습니다".into())
+}
+
+fn show(app: &AppHandle) {
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.show();
+        let _ = win.unminimize();
+        let _ = win.set_focus();
+    }
+}
+
+#[tauri::command]
+fn start_capture(app: AppHandle, mode: String, delay: u64) {
+    let mode = match mode.as_str() {
+        "full" => "full",
+        "window" => "window",
+        _ => "region",
+    };
+    capture(&app, mode, delay.min(30));
+}
+
+#[tauri::command]
+fn shot_windows(state: State<Shot>) -> Vec<WinRect> {
+    state.windows.lock().unwrap().clone()
+}
+
+#[tauri::command]
+fn show_ready(app: AppHandle) {
+    show(&app);
+}
+
+#[tauri::command]
+fn shot_png(state: State<Shot>) -> tauri::ipc::Response {
+    tauri::ipc::Response::new(state.png.lock().unwrap().clone())
+}
+
+#[tauri::command]
+fn hotkey_status(state: State<Shot>) -> (String, bool) {
+    (HOTKEY.into(), *state.hotkey_ok.lock().unwrap())
+}
+
+/// 영역 선택을 끝냈거나 취소했을 때 전체 화면을 푼다.
+#[tauri::command]
+fn leave_overlay(app: AppHandle, hide: bool) -> R<()> {
+    let win = app.get_webview_window("main").ok_or("no window")?;
+    if hide {
+        win.hide().map_err(s)?;
+    }
+    win.set_fullscreen(false).map_err(s)?;
+    if !hide {
+        fit_to_work_area(&win).map_err(s)?;
+    }
+    Ok(())
+}
+
+/// 작업 표시줄을 뺀 영역 안에 창을 가운데 둔다. 작은 화면에서는 크기를 줄인다.
+fn fit_to_work_area(win: &tauri::WebviewWindow) -> tauri::Result<()> {
+    let Some(monitor) = win.current_monitor()? else { return win.center() };
+    let area = monitor.work_area();
+    let (inner, outer) = (win.inner_size()?, win.outer_size()?);
+    // 제목 표시줄과 테두리를 뺀 만큼이 내용 크기의 상한이다
+    let max_w = area.size.width.saturating_sub(outer.width - inner.width);
+    let max_h = area.size.height.saturating_sub(outer.height - inner.height);
+    let size = tauri::PhysicalSize::new(inner.width.min(max_w), inner.height.min(max_h));
+    win.set_size(size)?;
+    let w = size.width + outer.width - inner.width;
+    let h = size.height + outer.height - inner.height;
+    win.set_position(PhysicalPosition::new(
+        area.position.x + (area.size.width.saturating_sub(w) / 2) as i32,
+        area.position.y + (area.size.height.saturating_sub(h) / 2) as i32,
+    ))
+}
+
+fn body(req: &tauri::ipc::Request) -> R<Vec<u8>> {
+    match req.body() {
+        tauri::ipc::InvokeBody::Raw(b) => Ok(b.clone()),
+        _ => Err("no image".into()),
+    }
+}
+
+#[tauri::command]
+async fn copy_image(request: tauri::ipc::Request<'_>) -> R<()> {
+    let img = image::load_from_memory(&body(&request)?).map_err(s)?.to_rgba8();
+    let data = arboard::ImageData {
+        width: img.width() as usize,
+        height: img.height() as usize,
+        bytes: Cow::Borrowed(img.as_raw()),
+    };
+    arboard::Clipboard::new().map_err(s)?.set_image(data).map_err(s)
+}
+
+#[derive(Serialize)]
+struct Found {
+    kind: &'static str,
+    label_ko: &'static str,
+    label_en: &'static str,
+    sure: bool,
+    /// 화면에 보여 줄 가린 형태
+    preview: String,
+    rects: Vec<[f32; 4]>,
+}
+
+#[derive(Serialize)]
+struct Line {
+    text: String,
+    rect: [f32; 4],
+}
+
+#[derive(Serialize)]
+struct Analysis {
+    lines: Vec<Line>,
+    found: Vec<Found>,
+    codes: Vec<String>,
+    /// OCR을 못 했을 때의 설명. QR은 그래도 읽는다.
+    ocr_error: Option<String>,
+    install_command: Option<String>,
+}
+
+/// 앞 3글자와 뒤 2글자만 남긴다.
+fn mask(text: &str) -> String {
+    let n = text.chars().count();
+    text.chars()
+        .enumerate()
+        .map(|(i, c)| if i < 3 || i + 2 >= n || !c.is_alphanumeric() { c } else { '*' })
+        .collect()
+}
+
+fn analyze_png(bytes: &[u8]) -> R<Analysis> {
+    let img = image::load_from_memory(bytes).map_err(s)?.to_rgb8();
+    let codes = code::read_codes(&img).into_iter().map(|c| c.text).collect();
+    let mut out = Analysis { lines: vec![], found: vec![], codes, ocr_error: None, install_command: None };
+    let boxes: Vec<TextBox> = match ocr::open(&ocr::OcrOptions::default()).and_then(|e| e.recognize(&img)) {
+        Ok(b) => b,
+        Err(e) => {
+            out.install_command = e.install_command();
+            out.ocr_error = Some(e.to_string());
+            return Ok(out);
+        }
+    };
+    for f in detect(&boxes) {
+        let value: String = f
+            .sources
+            .iter()
+            .filter_map(|src| boxes.get(src.box_index).map(|b| b.text.chars().skip(src.chars.start).take(src.chars.len()).collect::<String>()))
+            .collect();
+        out.found.push(Found {
+            kind: f.kind.id(),
+            label_ko: f.kind.label_ko(),
+            label_en: f.kind.label_en(),
+            sure: f.confidence == Confidence::Confirmed,
+            preview: mask(&value),
+            rects: f.rects.iter().map(|r| [r.x, r.y, r.w, r.h]).collect(),
+        });
+    }
+    out.lines = boxes.into_iter().map(|b| Line { rect: [b.rect.x, b.rect.y, b.rect.w, b.rect.h], text: b.text }).collect();
+    Ok(out)
+}
+
+/// 글자·개인정보·QR 읽기. 오래 걸려 별도 스레드에서 돈다.
+#[tauri::command]
+async fn analyze(request: tauri::ipc::Request<'_>) -> R<Analysis> {
+    let bytes = body(&request)?;
+    tauri::async_runtime::spawn_blocking(move || analyze_png(&bytes)).await.map_err(s)?
+}
+
+#[tauri::command]
+fn app_version(app: AppHandle) -> String {
+    app.package_info().version.to_string()
+}
+
+async fn find_update(app: &AppHandle) -> R<Option<tauri_plugin_updater::Update>> {
+    app.updater_builder().timeout(Duration::from_secs(20)).build().map_err(s)?.check().await.map_err(s)
+}
+
+/// 새 버전이 있으면 그 번호.
+#[tauri::command]
+async fn update_check(app: AppHandle) -> R<Option<String>> {
+    Ok(find_update(&app).await?.map(|u| u.version))
+}
+
+/// 서명을 확인해 설치하고 다시 켠다.
+#[tauri::command]
+async fn update_install(app: AppHandle) -> R<()> {
+    let update = find_update(&app).await?.ok_or("새 버전이 없습니다")?;
+    update.download_and_install(|_, _| {}, || {}).await.map_err(s)?;
+    app.restart()
+}
+
+#[tauri::command]
+fn copy_text(text: String) -> R<()> {
+    arboard::Clipboard::new().map_err(s)?.set_text(text).map_err(s)
+}
+
+#[tauri::command]
+fn save_folder(app: AppHandle) -> R<String> {
+    Ok(app.path().picture_dir().map_err(s)?.join("모두의 캡쳐").display().to_string())
+}
+
+/// 사진 폴더/모두의 캡쳐/날짜/캡쳐_시각.png. 같은 이름이 있으면 번호를 붙인다.
+fn default_path(app: &AppHandle) -> R<PathBuf> {
+    let now = chrono::Local::now();
+    let dir = app
+        .path()
+        .picture_dir()
+        .map_err(s)?
+        .join("모두의 캡쳐")
+        .join(now.format("%Y-%m-%d").to_string());
+    std::fs::create_dir_all(&dir).map_err(s)?;
+    let stem = format!("캡쳐_{}", now.format("%H%M%S"));
+    let mut path = dir.join(format!("{stem}.png"));
+    let mut n = 2;
+    while path.exists() {
+        path = dir.join(format!("{stem}_{n}.png"));
+        n += 1;
+    }
+    Ok(path)
+}
+
+/// 바로 저장하고 저장한 경로를 돌려준다.
+#[tauri::command]
+async fn save_image(app: AppHandle, request: tauri::ipc::Request<'_>) -> R<String> {
+    let path = default_path(&app)?;
+    std::fs::write(&path, body(&request)?).map_err(s)?;
+    Ok(path.display().to_string())
+}
+
+/// 위치를 골라 저장한다. 취소하면 None.
+#[tauri::command]
+async fn save_image_as(app: AppHandle, request: tauri::ipc::Request<'_>) -> R<Option<String>> {
+    let bytes = body(&request)?;
+    let suggested = default_path(&app)?;
+    let picked = app
+        .dialog()
+        .file()
+        .add_filter("PNG", &["png"])
+        .add_filter("JPEG", &["jpg", "jpeg"])
+        .set_directory(suggested.parent().unwrap())
+        .set_file_name(suggested.file_name().unwrap().to_string_lossy())
+        .blocking_save_file();
+    let Some(picked) = picked else { return Ok(None) };
+    let path = picked.into_path().map_err(s)?;
+    let jpeg = path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("jpg") || e.eq_ignore_ascii_case("jpeg"));
+    if jpeg {
+        let rgb = image::load_from_memory(&bytes).map_err(s)?.to_rgb8();
+        let mut out = Cursor::new(Vec::new());
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 92)
+            .encode_image(&rgb)
+            .map_err(s)?;
+        std::fs::write(&path, out.into_inner()).map_err(s)?;
+    } else {
+        std::fs::write(&path, bytes).map_err(s)?;
+    }
+    Ok(Some(path.display().to_string()))
+}
+
+fn main() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, _, event| {
+                    if event.state() == ShortcutState::Pressed {
+                        capture(app, "region", 0);
+                    }
+                })
+                .build(),
+        )
+        .manage(Shot::default())
+        .invoke_handler(tauri::generate_handler![
+            start_capture,
+            show_ready,
+            shot_windows,
+            analyze,
+            copy_text,
+            save_folder,
+            app_version,
+            update_check,
+            update_install,
+            shot_png,
+            hotkey_status,
+            leave_overlay,
+            copy_image,
+            save_image,
+            save_image_as
+        ])
+        .setup(|app| {
+            // 다른 프로그램이 이미 쓰는 키면 앱은 그대로 켜고 화면에 알린다
+            let ok = app.global_shortcut().register(HOTKEY).is_ok();
+            *app.state::<Shot>().hotkey_ok.lock().unwrap() = ok;
+
+            let region = MenuItem::with_id(app, "region", "영역 캡처 / Region", true, None::<&str>)?;
+            let full = MenuItem::with_id(app, "full", "전체 화면 / Full screen", true, None::<&str>)?;
+            let open = MenuItem::with_id(app, "open", "열기 / Open", true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", "끝내기 / Quit", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&region, &full, &open, &quit])?;
+            TrayIconBuilder::new()
+                .icon(app.default_window_icon().unwrap().clone())
+                .tooltip("모두의 캡쳐")
+                .menu(&menu)
+                .show_menu_on_left_click(false)
+                .on_menu_event(|app, e| match e.id().as_ref() {
+                    "region" => capture(app, "region", 0),
+                    "full" => capture(app, "full", 0),
+                    "open" => show(app),
+                    "quit" => app.exit(0),
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, e| {
+                    if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e {
+                        show(tray.app_handle());
+                    }
+                })
+                .build(app)?;
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            // 창을 닫아도 트레이에 남아 단축키를 받는다
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+        })
+        .run(tauri::generate_context!())
+        .expect("run");
+}

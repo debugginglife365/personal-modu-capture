@@ -1,8 +1,23 @@
 # 모두의 캡쳐
 
-Windows, macOS, Ubuntu에서 쓰는 오픈소스 캡처·녹화 앱입니다. 캡처한 화면의 한국어 개인정보를 기기 안에서 자동으로 가리는 것을 목표로 합니다.
+Windows, macOS, Ubuntu를 위한 오픈소스 화면 캡처·녹화 앱. 한국어 개인정보를 기기 안에서 가려 준다.
 
-**개발 초기 단계입니다. 아직 설치해서 쓸 수 있는 앱이 없습니다.** 지금은 세 OS에서 핵심 기능이 되는지 확인하는 시험판(`probe/`)을 만들고 있습니다.
+**개발 중인 시험판입니다. 지금은 Windows 설치 파일만 있습니다.** → [릴리스](https://github.com/debugginglife365/personal-modu-capture/releases/latest)
 
-- 기획서: [docs/plan.html](docs/plan.html)
-- 라이선스: GPL-3.0
+## 지금 되는 것
+- 영역·창·전체 화면 캡처, 지연 캡처, `Ctrl+Shift+X`
+- 화살표, 도형, 펜, 형광펜, 글자, 번호, 모자이크, 검정 가림, 자르기
+- 자동 가림: 전화, 주민등록번호, 계좌, 카드, 이메일, API 키(빠뜨릴 수 있으니 확인 필요)
+- 글자 복사, QR·바코드 읽기, 복사·저장, 한·영, 라이트·다크, 자동 업데이트
+
+앱은 켤 때 GitHub에서 새 버전이 있는지 확인한다. 캡처한 그림은 밖으로 보내지 않는다.
+
+## 개발
+
+`src-tauri/`(Rust), `ui/`(웹 화면), `crates/redact/`(인식 엔진). Windows 설치 파일은 로컬 VM에서 빌드한다.
+
+```sh
+buildq run --name "모두의 캡쳐" --kind vm -- tools/local-build.sh --publish
+```
+
+GPL-3.0. `ui/`의 Pretendard 글꼴은 SIL OFL(`ui/Pretendard-LICENSE.txt`)이다.
