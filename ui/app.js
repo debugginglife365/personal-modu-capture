@@ -512,8 +512,7 @@ async function loadFolders() { folders = await invoke('folders'); applyLang(); }
 async function pickFolder(kind) {
   if (kind === 'history') await flushHistory();
   if (await invoke('folder_pick', { kind })) { await loadFolders();
-invoke('name_rule').then(v => $('#namerule').value = v);
-$('#namerule').addEventListener('change', e => invoke('set_name_rule', { rule: e.target.value }).catch(err => toast(t('failed')(err)))); toast(t('moved')); }
+    toast(t('moved')); }
 }
 
 function closePopups() { document.querySelectorAll('.popup').forEach(p => p.hidden = true); }
@@ -754,6 +753,8 @@ window.__TAURI__.event.listen('captured', e => onCaptured(e.payload).catch(err =
 window.__TAURI__.event.listen('capture-error', e => toast(t('failed')(e.payload)));
 invoke('get_hotkeys').then(h => { globals = h.keys; hotkey = [h.keys.region || '', h.ok]; applyLang(); });
 loadFolders();
+invoke('name_rule').then(v => $('#namerule').value = v);
+$('#namerule').addEventListener('change', e => invoke('set_name_rule', { rule: e.target.value }).catch(err => toast(t('failed')(err))));
 invoke('app_version').then(v => $('#version').textContent = v);
 // 켤 때 한 번 확인한다. 실패하면(오프라인 등) 조용히 넘어가고 설정에서 다시 확인할 수 있다.
 invoke('update_check').then(v => { newVersion = v; applyLang(); }, () => {});

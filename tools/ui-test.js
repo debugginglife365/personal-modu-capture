@@ -62,6 +62,7 @@ const check = (name, ok, extra = '') => { if (!ok) failed++; console.log(ok ? 'P
   const drag = async (a, c) => { await p.mouse.move(...a); await p.mouse.down(); await p.mouse.move(...c, { steps: 5 }); await p.mouse.up(); };
   const capture = async kind => { await p.evaluate(k => emit('captured', k), kind); if (kind !== 'full') await p.waitForSelector('#overlay:not([hidden])'); };
   await shot('empty');
+  check('name rule loaded at start', await p.inputValue('#namerule') === '캡쳐_{time}');
   check('update button', await p.locator('#update').innerText() === '새 버전 0.3.0 설치');
   check('empty: no toolbar', await p.evaluate(() => getComputedStyle(document.querySelector('#bar')).display === 'none'));
   await capture('region');
