@@ -555,6 +555,8 @@ fn main() {
         ])
         .setup(|app| {
             // 다른 프로그램이 이미 쓰는 키면 앱은 그대로 켜고 화면에 알린다
+            // 옮기지 못해도 앱은 켠다. 남은 파일은 예전 폴더에 그대로 있다
+            let _ = folders::migrate_history(app.handle());
             let keys = folders::hotkeys(app.handle());
             for action in ACTIONS {
                 if let Some(combo) = keys.get(action).filter(|v| !v.is_empty()) {

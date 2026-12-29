@@ -107,3 +107,9 @@ dialog#help{max-height:90vh;overflow:auto}
 .delcolor{position:absolute;right:-6px;top:-7px;width:14px;height:14px;border-radius:50%;background:var(--ad-text);color:var(--ad-bg);font-size:11px;line-height:1;padding:0;display:none}
 .custom:hover .delcolor,.delcolor:focus-visible{display:block}
 .addcolor input{width:28px;height:28px;border:0;padding:0;background:transparent;cursor:pointer}
+.optbar{flex:none;display:flex;align-items:center;gap:6px;padding:6px 12px;background:var(--ad-card);border-bottom:1px solid var(--ad-line);color:var(--ad-sub);font-size:13px}
+.optbar .icon{color:var(--ad-text);font-size:15px}
+.optbar .icon.on{color:var(--ad-blue)}
+#fontsize{width:64px;background:var(--ad-fill);border:1px solid var(--ad-line);border-radius:8px;padding:5px 8px}
+#sizemenu{min-width:80px;max-height:300px;overflow:auto}
+body.in-history .optbar{display:none}

@@ -39,7 +39,7 @@ pub fn save_dir(app: &AppHandle) -> R<PathBuf> {
 pub fn history_dir(app: &AppHandle) -> R<PathBuf> {
     match load(app).history {
         Some(p) => Ok(p),
-        None => Ok(app.path().app_local_data_dir().map_err(s)?.join("history")),
+        None => default_history_dir(app),
     }
 }
 
@@ -76,6 +76,34 @@ pub fn save_hotkeys(app: &AppHandle, keys: std::collections::HashMap<String, Str
     let mut config = load(app);
     config.hotkeys = Some(keys);
     fs::write(config_path(app)?, serde_json::to_vec_pretty(&config).map_err(s)?).map_err(s)
+}
+
+/// AppData\Local\ModuCapture\history. 앱 식별자(github 주소 모양) 대신 읽기 쉬운 이름을 쓴다.
+fn default_history_dir(app: &AppHandle) -> R<PathBuf> {
+    Ok(app.path().local_data_dir().map_err(s)?.join("ModuCapture").join("history"))
+}
+
+/// 0.3.x까지의 기본 폴더에 있던 캡처를 새 폴더로 옮긴다. 사용자가 폴더를 정했으면 건드리지 않는다.
+pub fn migrate_history(app: &AppHandle) -> R<()> {
+    if load(app).history.is_some() {
+        return Ok(());
+    }
+    let old = app.path().app_local_data_dir().map_err(s)?.join("history");
+    if !old.is_dir() {
+        return Ok(());
+    }
+    let new = default_history_dir(app)?;
+    fs::create_dir_all(&new).map_err(s)?;
+    for entry in fs::read_dir(&old).map_err(s)?.flatten() {
+        let name = entry.file_name();
+        if crate::history::is_item_file(&name.to_string_lossy()) && !new.join(&name).exists() {
+            move_file(&entry.path(), &new.join(&name))?;
+        }
+    }
+    // 비었을 때만 지워진다
+    let _ = fs::remove_dir(old.join("trash"));
+    let _ = fs::remove_dir(old);
+    Ok(())
 }
 
 #[derive(Serialize)]

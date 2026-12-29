@@ -2,12 +2,16 @@
 (function (root) {
   const box = s => ({ x: Math.min(s.x1, s.x2), y: Math.min(s.y1, s.y2), w: Math.abs(s.x2 - s.x1), h: Math.abs(s.y2 - s.y1) });
 
+  // 예전에 만든 글은 굵기에서 크기를 정했고 늘 굵었다
+  const textStyle = s => ({ size: s.size || s.width * 7, bold: s.bold !== false, italic: !!s.italic, underline: !!s.underline, strike: !!s.strike });
+  const font = s => { const t = textStyle(s); return `${t.italic ? 'italic ' : ''}${t.bold ? 700 : 400} ${t.size}px Pretendard, sans-serif`; };
+
   function bounds(s) {
     if (s.points) {
       const xs = s.points.map(p => p[0]), ys = s.points.map(p => p[1]);
       return box({ x1: Math.min(...xs), y1: Math.min(...ys), x2: Math.max(...xs), y2: Math.max(...ys) });
     }
-    if (s.type === 'text') return { x: s.x1, y: s.y1, w: s.w || s.text.length * s.width * 4, h: s.h || s.width * 9 };
+    if (s.type === 'text') { const n = textStyle(s).size; return { x: s.x1, y: s.y1, w: s.w || s.text.length * n * 0.6, h: s.h || n * 1.3 }; }
     if (s.type === 'sticker') return { x: s.x1 - s.width * 7, y: s.y1 - s.width * 7, w: s.width * 14, h: s.width * 14 };
     if (s.type === 'number') return { x: s.x1 - s.width * 5, y: s.y1 - s.width * 5, w: s.width * 10, h: s.width * 10 };
     return box(s);
@@ -138,11 +142,18 @@
         ctx.font = `${s.width * 12}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(s.text, s.x1, s.y1);
         break;
-      case 'text':
-        ctx.font = `600 ${s.width * 7}px Pretendard, sans-serif`;
+      case 'text': {
+        const t = textStyle(s), step = t.size * 1.3, thick = Math.max(1, t.size / 14);
+        ctx.font = font(s);
         ctx.textBaseline = 'top';
-        s.text.split('\n').forEach((line, i) => ctx.fillText(line, s.x1, s.y1 + i * s.width * 9));
+        s.text.split('\n').forEach((line, i) => {
+          const y = s.y1 + i * step, w = ctx.measureText(line).width;
+          ctx.fillText(line, s.x1, y);
+          if (t.underline) ctx.fillRect(s.x1, y + t.size * 1.05, w, thick);
+          if (t.strike) ctx.fillRect(s.x1, y + t.size * 0.52, w, thick);
+        });
         break;
+      }
       case 'number':
         ctx.arc(s.x1, s.y1, s.width * 5, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = s.color === '#ffffff' || s.color === '#ffcc00' ? '#000000' : '#ffffff';
@@ -164,6 +175,6 @@
     shapes.filter(s => !masks(s)).forEach(s => shape(ctx, base, s));
   }
 
-  const api = { box, bounds, hit, move, shape, render };
+  const api = { box, bounds, hit, move, shape, render, textStyle, font };
   if (typeof module !== 'undefined') module.exports = api; else root.Draw = api;
 })(this);

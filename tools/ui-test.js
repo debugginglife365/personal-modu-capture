@@ -35,7 +35,7 @@ const check = (name, ok, extra = '') => { if (!ok) failed++; console.log(ok ? 'P
         if (cmd === 'history_restore') { arg.ids.forEach(i => delete h[i].gone); return; }
         if (cmd === 'app_version') return '0.2.0';
         if (cmd === 'update_check') return '0.3.0';
-        if (cmd === 'folders') return { save: 'C:\\Users\\tester\\Pictures\\모두의 캡쳐', history: 'C:\\Users\\tester\\AppData\\Local\\io.github.debugginglife365.moducapture\\history' };
+        if (cmd === 'folders') return { save: 'C:\\Users\\tester\\Pictures\\모두의 캡쳐', history: 'C:\\Users\\tester\\AppData\\Local\\ModuCapture\\history' };
         if (cmd === 'folder_pick') return true;
         if (cmd === 'name_rule') return '캡쳐_{time}';
         if (cmd === 'save_image') return 'C:\\Users\\tester\\Pictures\\모두의 캡쳐\\캡쳐_100000.png';
@@ -86,7 +86,7 @@ const check = (name, ok, extra = '') => { if (!ok) failed++; console.log(ok ? 'P
   await key('Control+y'); check('redo', (await state()).n === 9);
   await key('v'); await p.mouse.click(...at(.7, .7)); await key('Delete');
   s = await state(); check('delete selected', s.n === 8 && !s.types.includes('ellipse'), s.types.join());
-  await key('c'); await drag(at(0, 0), at(.5, 1));
+  await p.click('[data-popup=cropmenu]'); await p.click('[data-cropmode=area]'); await drag(at(0, 0), at(.5, 1));
   s = await state(); check('crop', Math.abs(s.size[0] - 800) <= 3, JSON.stringify(s.size));
   await key('Control+z'); check('undo crop', (await state()).size[0] === 1600);
   await key('Control+c'); await key('Control+s'); await key('Control+Shift+S'); await p.waitForFunction(() => calls.filter(x => /copy_image|save_image/.test(x[0])).length >= 3).catch(() => {});
@@ -177,6 +177,26 @@ const check = (name, ok, extra = '') => { if (!ok) failed++; console.log(ok ? 'P
   check('global shortcut changed', await p.evaluate(() => calls.some(x => x[0] === 'set_hotkey' && x[1].action === 'region' && x[1].combo === 'Ctrl+Alt+A')));
   await p.click('[data-act=help]'); await p.click('[data-act=resetkeys]'); await p.waitForTimeout(100); await key('Escape'); await key('v'); await key('a');
   check('shortcuts reset', await p.evaluate(() => tool === 'arrow' && keymap['tool.arrow'] === 'A'));
+
+  // 테두리 조절 자르기
+  await capture('full'); await p.waitForTimeout(250);
+  await p.click('[data-popup=cropmenu]'); await shot('cropmenu'); await p.click('[data-cropmode=edges]');
+  let cb = await p.locator('#canvas').boundingBox();
+  await drag([cb.x + 2, cb.y + cb.height / 2], [cb.x + cb.width * .25, cb.y + cb.height / 2]);
+  await drag([cb.x + cb.width - 2, cb.y + cb.height - 2], [cb.x + cb.width * .75, cb.y + cb.height * .5]);
+  await shot('cropedges');
+  check('crop waits for apply', (await state()).size[0] === 1600);
+  await key('Enter'); s = await state(); check('crop from edges', Math.abs(s.size[0] - 800) <= 16 && Math.abs(s.size[1] - 450) <= 10, JSON.stringify(s.size));
+  await key('Control+z'); check('undo edge crop', (await state()).size[0] === 1600);
+  await p.click('[data-popup=cropmenu]'); await p.click('[data-cropmode=edges]'); await key('Escape'); check('crop cancel', await p.evaluate(() => !cropBox && tool === 'select'));
+  // 글자 크기와 모양
+  await key('t'); cb = await p.locator('#canvas').boundingBox(); await p.mouse.click(cb.x + 200, cb.y + 150); await p.keyboard.type('크기 시험');
+  await p.click('[data-popup=sizemenu]'); await p.click('#sizelist button:has-text("48")');
+  await p.click('[data-flag=italic]'); await p.click('[data-flag=underline]'); await p.keyboard.type('!'); await key('Enter');
+  let tx = await p.evaluate(() => shapes.at(-1)); check('text size and style', tx.text.includes('!') && tx.size === 48 && tx.italic && tx.underline && tx.bold, JSON.stringify(tx));
+  await p.fill('#fontsize', '10'); await p.locator('#fontsize').press('Enter'); await p.click('[data-flag=bold]'); await p.click('[data-flag=strike]');
+  tx = await p.evaluate(() => shapes.at(-1)); check('restyle selected text', tx.size === 10 && !tx.bold && tx.strike, JSON.stringify(tx));
+  await p.fill('#fontsize', '64'); await p.locator('#fontsize').press('Enter'); await shot('textstyle');
 
   await capture('scroll'); await shot('scrollpick'); await drag([100, 100], [600, 500]); await p.waitForTimeout(200);
   check('scroll capture call', await p.evaluate(() => calls.some(x => x[0] === 'scroll_capture' && x[1].w > 100 && x[1].h > 100)));
