@@ -31,6 +31,17 @@
   <button class="btn primary edit" data-act="copy" data-i="copy"></button>
 </header>
 <div id="bar" class="edit">
+  <div class="popup-wrap">
+    <button class="btn" data-popup="addmenu" data-i="addto"></button>
+    <div class="popup menu" id="addmenu" hidden>
+      <button data-act="addregion" data-i="addregion"></button>
+      <button data-act="addhistory" data-i="addhistory"></button>
+      <button data-act="addfile" data-i="addfile"></button>
+      <button data-act="blank" data-i="blank"></button>
+      <b data-i="pastehint"></b>
+    </div>
+  </div>
+  <input id="addfile" type="file" accept="image/png,image/jpeg,image/bmp,image/gif,image/webp" multiple hidden>
   <div id="tools"></div>
   <div class="popup-wrap">
     <button class="stylebtn" data-popup="stylemenu"><span id="current"></span><span data-i="size"></span></button>
@@ -73,6 +84,12 @@
   <button class="icon" data-flag="strike" data-tipkey="strikeline"><s>S</s></button>
   <button class="btn" id="deltext" data-i="deltext"></button>
 </div>
+<div id="imagebar" class="optbar" hidden>
+  <span data-i="imagetip"></span>
+  <span class="spacer"></span>
+  <button class="btn" data-act="front" data-i="front"></button>
+  <button class="btn" data-act="back" data-i="toback"></button>
+</div>
 <div id="cropbar" class="optbar" hidden>
   <span data-i="croptip"></span><span id="cropsize"></span>
   <span class="spacer"></span>
@@ -91,6 +108,7 @@
         <button class="btn" data-cap="window" data-i="window"></button>
         <button class="btn" data-cap="full" data-i="full"></button>
         <button class="btn" data-cap="scroll" data-i="scroll"></button>
+        <button class="btn" data-act="blank" data-i="blank"></button>
       </div>
     </div>
     <canvas id="canvas" hidden></canvas>
@@ -112,8 +130,7 @@
   <form method="dialog"><button class="btn" data-i="close"></button></form>
 </dialog>
 <dialog id="combine">
-  <h2 data-i="combine"></h2>
-  <label class="setting"><b data-i="below"></b><input id="combinedown" type="checkbox" checked></label>
+  <h2 data-i="addhistory"></h2>
   <div id="combinelist"></div>
   <form method="dialog"><button class="btn" data-i="close"></button></form>
 </dialog>
@@ -141,6 +158,7 @@
 <script src="draw.js"></script>
 <script src="keys.js"></script>
 <script src="crop.js"></script>
+<script src="canvas.js"></script>
 <script src="app.js"></script>
 <script src="history.js"></script>
 <script src="extras.js"></script>

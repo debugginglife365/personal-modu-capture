@@ -5,7 +5,7 @@ const canvas = $('#canvas'), overlay = $('#overlay'), textinput = $('#textinput'
 
 const TEXT = {
   ko: { region: '영역 캡처', full: '전체 화면', size: '굵기', undo: '되돌리기', redo: '다시', saveas: '다른 이름', save: '저장', copy: '복사', theme: '밝기', help: '단축키', keys: '단축키', close: '닫기',
-    brand: '편집기', deltext: '글 상자 삭제', crop_edges: '테두리 조절', crop_area: '영역 끌기', applycrop: '자르기 적용', cancel: '취소', fontsize: '글자 크기', bold: '굵게 (Ctrl+B)', italic: '기울임 (Ctrl+I)', underline: '밑줄 (Ctrl+U)', strikeline: '취소선', croptip: '모서리나 변을 끌어 좁힌 뒤 Enter', anywhere: '어디서나', presskey: '키를 누르세요…', nokey: '없음', taken: n => `'${n}'에 있던 키를 옮겼습니다`, reserved: 'Enter, Tab, ?는 쓸 수 없습니다', needmod: '전역 단축키는 Ctrl·Alt·Shift 조합이나 F1~F12, PrintScreen만 됩니다', resetkeys: '기본값으로', keyhelp: '바꿀 키를 누른 뒤 새 키를 입력합니다. Backspace는 지우기, Esc는 취소입니다.', scroll: '스크롤 캡처', namerule: '파일 이름', scrollguide: '스크롤할 영역을 끌어서 선택하세요 · 고정 머리말은 빼고 고르면 좋습니다 · Esc 취소', blur: '블러', erase: '지우기', spotlight: '강조(주변 어둡게)', invert: '색 반전', magnify: '돋보기', ruler: '자', picker: '색 추출', sticker: '스티커', imagetools: '보정 · 배경 꾸미기', combine: '이미지 합치기', picked: h => `${h} 색을 골라 복사했습니다`, bright: '밝기', contrast: '대비', apply_: '적용', background: '배경 꾸미기', padding: '여백', below: '아래에 붙이기(끄면 오른쪽)', nocombine: '합칠 다른 캡처가 히스토리에 없습니다.', change: '변경', open: '열기', histfolder: '히스토리 폴더', moved: '폴더를 바꿨습니다', history: '히스토리', pin: '화면에 고정', back: '편집기로', all: '전체 선택', none_: '전체 해제', openfolder: '폴더 열기', delete: '삭제', histemptytitle: '아직 보관한 캡처가 없습니다', histsetting: '히스토리 보관(일)', off: '끄기', histclear: '보관한 캡처', clearall: '전부 지우기', cleared: '보관한 캡처를 모두 지웠습니다', deleted: n => `${n}개를 지웠습니다. Ctrl+Z로 되살립니다.`, histkeep: d => `캡처는 가리기 전 원본까지 이 PC에 ${d}일 동안 보관합니다.`, histdisabled: '히스토리를 꺼서 새 캡처는 보관하지 않습니다.', version: '버전', check: '업데이트 확인', latest: '최신 버전입니다.', update: v => `새 버전 ${v} 설치`, installing: '내려받아 설치합니다. 끝나면 다시 켜집니다.', newcap: '새 캡처', window: '창', color: '색상', more: '더 보기', shape: '도형', redact: '자동 가림', ocr: '글자 인식 · QR', settings: '설정', language: '언어', system: '시스템', light: '라이트', dark: '다크', folder: '저장 위치', emptytitle: '무엇을 캡처할까요?',
+    brand: '편집기', addto: '캔버스에 추가', addregion: '새 캡처', addhistory: '히스토리에서', addfile: '파일에서', blank: '빈 캔버스', pastehint: 'Ctrl+V로 붙여넣기', front: '맨 앞으로', toback: '맨 뒤로', imagetip: '끌어서 옮기고 모서리로 크기 조절(Shift는 자유 비율)', deltext: '글 상자 삭제', crop_edges: '테두리 조절', crop_area: '영역 끌기', applycrop: '자르기 적용', cancel: '취소', fontsize: '글자 크기', bold: '굵게 (Ctrl+B)', italic: '기울임 (Ctrl+I)', underline: '밑줄 (Ctrl+U)', strikeline: '취소선', croptip: '모서리나 변을 끌어 좁힌 뒤 Enter', anywhere: '어디서나', presskey: '키를 누르세요…', nokey: '없음', taken: n => `'${n}'에 있던 키를 옮겼습니다`, reserved: 'Enter, Tab, ?는 쓸 수 없습니다', needmod: '전역 단축키는 Ctrl·Alt·Shift 조합이나 F1~F12, PrintScreen만 됩니다', resetkeys: '기본값으로', keyhelp: '바꿀 키를 누른 뒤 새 키를 입력합니다. Backspace는 지우기, Esc는 취소입니다.', scroll: '스크롤 캡처', namerule: '파일 이름', scrollguide: '스크롤할 영역을 끌어서 선택하세요 · 고정 머리말은 빼고 고르면 좋습니다 · Esc 취소', blur: '블러', erase: '지우기', spotlight: '강조(주변 어둡게)', invert: '색 반전', magnify: '돋보기', ruler: '자', picker: '색 추출', sticker: '스티커', imagetools: '보정 · 배경 꾸미기', combine: '이미지 합치기', picked: h => `${h} 색을 골라 복사했습니다`, bright: '밝기', contrast: '대비', apply_: '적용', background: '배경 꾸미기', padding: '여백', below: '아래에 붙이기(끄면 오른쪽)', nocombine: '합칠 다른 캡처가 히스토리에 없습니다.', change: '변경', open: '열기', histfolder: '히스토리 폴더', moved: '폴더를 바꿨습니다', history: '히스토리', pin: '화면에 고정', back: '편집기로', all: '전체 선택', none_: '전체 해제', openfolder: '폴더 열기', delete: '삭제', histemptytitle: '아직 보관한 캡처가 없습니다', histsetting: '히스토리 보관(일)', off: '끄기', histclear: '보관한 캡처', clearall: '전부 지우기', cleared: '보관한 캡처를 모두 지웠습니다', deleted: n => `${n}개를 지웠습니다. Ctrl+Z로 되살립니다.`, histkeep: d => `캡처는 가리기 전 원본까지 이 PC에 ${d}일 동안 보관합니다.`, histdisabled: '히스토리를 꺼서 새 캡처는 보관하지 않습니다.', version: '버전', check: '업데이트 확인', latest: '최신 버전입니다.', update: v => `새 버전 ${v} 설치`, installing: '내려받아 설치합니다. 끝나면 다시 켜집니다.', newcap: '새 캡처', window: '창', color: '색상', more: '더 보기', shape: '도형', redact: '자동 가림', ocr: '글자 인식 · QR', settings: '설정', language: '언어', system: '시스템', light: '라이트', dark: '다크', folder: '저장 위치', emptytitle: '무엇을 캡처할까요?',
     delay: n => n ? `지연: ${n}초` : '지연: 없음', reading: '읽는 중…', found: '찾은 항목', review: '기기 안에서 찾은 항목을 확인하세요', none: '찾은 개인정보가 없습니다.', unsure: '추정', style: '가림 방식', apply: '선택 항목 가리기', applied: n => `${n}곳을 가렸습니다`, caution: '자동 인식은 빠뜨릴 수 있습니다. 공유 전에 확인하세요.', result: '인식 결과', copytext: '텍스트 복사', notext: '읽은 글자가 없습니다.', qr: 'QR · 바코드', winguide: '창을 눌러 선택 · Tab 영역 · Enter 전체 · Esc 취소',
     select: '선택', arrow: '화살표', rect: '사각형', ellipse: '원', line: '선', pen: '펜', highlight: '형광펜', text: '글자', number: '번호', mosaic: '모자이크', solid: '검정 가림', crop: '자르기',
     hint: k => `${k}를 누르면 어디서나 영역을 캡처합니다.`, nohint: k => `${k}를 다른 프로그램이 쓰고 있어 단축키를 켜지 못했습니다.`,
@@ -13,7 +13,7 @@ const TEXT = {
     guide: '끌어서 영역 선택 · Tab 창 · Enter 전체 · R 직전 영역 · Esc 취소', mosaicWarn: '모자이크는 복원될 수 있습니다. 중요한 정보는 검정 가림을 쓰세요.',
     k_capture: '영역 캡처(어디서나)', k_delete: '선택한 도형 삭제', k_tool: '도구 고르기', k_esc: '선택 해제 / 창 숨기기' },
   en: { region: 'Region', full: 'Full screen', size: 'Width', undo: 'Undo', redo: 'Redo', saveas: 'Save as', save: 'Save', copy: 'Copy', theme: 'Theme', help: 'Shortcuts', keys: 'Shortcuts', close: 'Close',
-    brand: 'Editor', deltext: 'Delete text', crop_edges: 'Adjust edges', crop_area: 'Drag an area', applycrop: 'Apply crop', cancel: 'Cancel', fontsize: 'Font size', bold: 'Bold (Ctrl+B)', italic: 'Italic (Ctrl+I)', underline: 'Underline (Ctrl+U)', strikeline: 'Strikethrough', croptip: 'Drag corners or edges, then press Enter', anywhere: 'anywhere', presskey: 'Press keys…', nokey: 'None', taken: n => `Moved the key from '${n}'`, reserved: 'Enter, Tab and ? are reserved', needmod: 'Global shortcuts need Ctrl/Alt/Shift, F1–F12 or PrintScreen', resetkeys: 'Reset', keyhelp: 'Click a key, then press the new one. Backspace clears, Esc cancels.', scroll: 'Scrolling capture', namerule: 'File name', scrollguide: 'Drag over the area to scroll · Esc cancel', blur: 'Blur', erase: 'Erase', spotlight: 'Spotlight', invert: 'Invert', magnify: 'Magnifier', ruler: 'Ruler', picker: 'Color picker', sticker: 'Sticker', imagetools: 'Adjust · background', combine: 'Combine images', picked: h => `Picked and copied ${h}`, bright: 'Brightness', contrast: 'Contrast', apply_: 'Apply', background: 'Background', padding: 'Padding', below: 'Add below (off: to the right)', nocombine: 'No other capture in history to combine.', change: 'Change', open: 'Open', histfolder: 'History folder', moved: 'Folder changed', history: 'History', pin: 'Pin to screen', back: 'Editor', all: 'Select all', none_: 'Clear', openfolder: 'Open folder', delete: 'Delete', histemptytitle: 'No captures yet', histsetting: 'Keep history (days)', off: 'Off', histclear: 'Stored captures', clearall: 'Delete all', cleared: 'All stored captures were deleted', deleted: n => `Deleted ${n}. Press Ctrl+Z to restore.`, histkeep: d => `Captures, including unredacted originals, stay on this PC for ${d} days.`, histdisabled: 'History is off. New captures are not stored.', version: 'Version', check: 'Check for updates', latest: 'You are up to date.', update: v => `Install ${v}`, installing: 'Downloading and installing. The app will restart.', newcap: 'New capture', window: 'Window', color: 'Color', more: 'More tools', shape: 'Shapes', redact: 'Auto redact', ocr: 'Text · QR', settings: 'Settings', language: 'Language', system: 'System', light: 'Light', dark: 'Dark', folder: 'Save location', emptytitle: 'What would you like to capture?',
+    brand: 'Editor', addto: 'Add to canvas', addregion: 'New capture', addhistory: 'From history', addfile: 'From file', blank: 'Blank canvas', pastehint: 'Paste with Ctrl+V', front: 'Bring to front', toback: 'Send to back', imagetip: 'Drag to move, corners to resize (Shift: free ratio)', deltext: 'Delete text', crop_edges: 'Adjust edges', crop_area: 'Drag an area', applycrop: 'Apply crop', cancel: 'Cancel', fontsize: 'Font size', bold: 'Bold (Ctrl+B)', italic: 'Italic (Ctrl+I)', underline: 'Underline (Ctrl+U)', strikeline: 'Strikethrough', croptip: 'Drag corners or edges, then press Enter', anywhere: 'anywhere', presskey: 'Press keys…', nokey: 'None', taken: n => `Moved the key from '${n}'`, reserved: 'Enter, Tab and ? are reserved', needmod: 'Global shortcuts need Ctrl/Alt/Shift, F1–F12 or PrintScreen', resetkeys: 'Reset', keyhelp: 'Click a key, then press the new one. Backspace clears, Esc cancels.', scroll: 'Scrolling capture', namerule: 'File name', scrollguide: 'Drag over the area to scroll · Esc cancel', blur: 'Blur', erase: 'Erase', spotlight: 'Spotlight', invert: 'Invert', magnify: 'Magnifier', ruler: 'Ruler', picker: 'Color picker', sticker: 'Sticker', imagetools: 'Adjust · background', combine: 'Combine images', picked: h => `Picked and copied ${h}`, bright: 'Brightness', contrast: 'Contrast', apply_: 'Apply', background: 'Background', padding: 'Padding', below: 'Add below (off: to the right)', nocombine: 'No other capture in history to combine.', change: 'Change', open: 'Open', histfolder: 'History folder', moved: 'Folder changed', history: 'History', pin: 'Pin to screen', back: 'Editor', all: 'Select all', none_: 'Clear', openfolder: 'Open folder', delete: 'Delete', histemptytitle: 'No captures yet', histsetting: 'Keep history (days)', off: 'Off', histclear: 'Stored captures', clearall: 'Delete all', cleared: 'All stored captures were deleted', deleted: n => `Deleted ${n}. Press Ctrl+Z to restore.`, histkeep: d => `Captures, including unredacted originals, stay on this PC for ${d} days.`, histdisabled: 'History is off. New captures are not stored.', version: 'Version', check: 'Check for updates', latest: 'You are up to date.', update: v => `Install ${v}`, installing: 'Downloading and installing. The app will restart.', newcap: 'New capture', window: 'Window', color: 'Color', more: 'More tools', shape: 'Shapes', redact: 'Auto redact', ocr: 'Text · QR', settings: 'Settings', language: 'Language', system: 'System', light: 'Light', dark: 'Dark', folder: 'Save location', emptytitle: 'What would you like to capture?',
     delay: n => n ? `Delay: ${n}s` : 'Delay: none', reading: 'Reading…', found: 'Detected items', review: 'Review items found on this device', none: 'No personal data found.', unsure: 'likely', style: 'Redaction style', apply: 'Redact selected', applied: n => `Redacted ${n} areas`, caution: 'Detection can miss items. Review before sharing.', result: 'Recognized text', copytext: 'Copy text', notext: 'No text found.', qr: 'QR · Barcode', winguide: 'Click a window · Tab region · Enter full · Esc cancel',
     select: 'Select', arrow: 'Arrow', rect: 'Rectangle', ellipse: 'Ellipse', line: 'Line', pen: 'Pen', highlight: 'Highlight', text: 'Text', number: 'Number', mosaic: 'Pixelate', solid: 'Black out', crop: 'Crop',
     hint: k => `Press ${k} anywhere to capture a region.`, nohint: k => `${k} is used by another program, so the shortcut is off.`,
@@ -91,6 +91,8 @@ function paint() {
   }
   if (drag && drag.crop) { const b = Draw.box(drag.crop); ctx.strokeRect(b.x, b.y, b.w, b.h); }
   ctx.restore();
+  paintHandles(ctx, scale);
+  syncImageBar();
   if (cropBox) paintCrop(ctx, scale);
   if (typeof syncTextBar === 'function') syncTextBar();
 }
@@ -188,6 +190,8 @@ canvas.addEventListener('pointerdown', e => {
   if (tool === 'sticker') { change([...shapes, { type: 'sticker', x1: x, y1: y, text: sticker, color, width }]); return; }
   canvas.setPointerCapture(e.pointerId);
   if (tool === 'select') {
+    const corner = cornerAt(x, y);
+    if (corner) { drag = { from: [x, y], orig: shapes, corner }; paint(); return; }
     selected = Draw.hit(shapes, x, y, 8);
     if (selected >= 0) drag = { from: [x, y], orig: shapes };
   } else if (tool === 'crop') {
@@ -206,7 +210,9 @@ canvas.addEventListener('pointermove', e => {
   const [x, y] = point(e);
   if (drag.orig) {
     drag.moved = true;
-    shapes = drag.orig.map((s, i) => i === selected ? Draw.move(s, x - drag.from[0], y - drag.from[1]) : s);
+    const old = drag.orig[selected];
+    const now = drag.corner ? resized(old, drag.corner, x, y, e.shiftKey) : Draw.move(old, x - drag.from[0], y - drag.from[1]);
+    shapes = follow(drag.orig, selected, old, now);
   } else {
     const s = drag.shape || drag.crop;
     if (s.points) { if (e.shiftKey) s.points = [s.points[0], [x, s.points[0][1]]]; else s.points.push([x, y]); } else { s.x2 = x; s.y2 = y; }
@@ -219,7 +225,12 @@ function endDrag() {
   if (!drag) return;
   const d = drag; drag = null;
   if (d.orig) {
-    if (d.moved) { const next = shapes; shapes = d.orig; change(next); }
+    if (d.moved) {
+      const next = grow(shapes, base);
+      const images = shapes[selected]?.type === 'image';
+      shapes = d.orig; change(next.shapes, next.base);
+      if (images) dropAnalysis();
+    }
   } else if (d.crop) {
     if (!cropTo(Draw.box(d.crop))) paint();
   } else {
@@ -238,6 +249,8 @@ function cut(src, x, y, w, h) {
 }
 
 function edit(image, isNew = true) {
+  // "캔버스에 추가"로 찍은 캡처는 지금 캔버스에 올린다
+  if (isNew && appendNext && base) { appendNext = false; addImage(image).catch(e => toast(t('failed')(e))); return; }
   if (isNew) { flushHistory(); closeHistory(); }
   base = image; shapes = []; undoStack = []; redoStack = []; selected = -1; drag = null;
   textinput.hidden = true;
@@ -320,6 +333,7 @@ async function finishSelection(b) {
 }
 
 async function cancelSelection() {
+  appendNext = false;
   await invoke('leave_overlay', { hide: true });
   closeOverlay();
 }
@@ -380,7 +394,8 @@ async function openPanel(name) {
   const image = base;
   analysis = 'loading'; renderSide();
   const out = document.createElement('canvas');
-  Draw.render(out, image, []);
+  await Promise.all(shapes.filter(s => s.type === 'image').map(s => Draw.load(s.data)));
+  Draw.render(out, image, shapes.filter(s => s.type === 'image'));
   const blob = await new Promise(r => out.toBlob(r, 'image/png'));
   try {
     const result = await invoke('analyze', new Uint8Array(await blob.arrayBuffer()));
@@ -511,6 +526,12 @@ const ACTIONS = {
   histfolder: () => invoke('folder_open', { kind: 'history' }),
   histdelete: () => deletePicked(),
   imagetools: () => openImageDialog(),
+  addregion: () => { closePopups(); appendNext = !!base; return capture('region'); },
+  addhistory: () => openCombine(),
+  addfile: () => { closePopups(); $('#addfile').click(); },
+  blank: () => { closePopups(); edit(whiteCanvas(1600, 900)); },
+  front: () => reorder(true),
+  back: () => reorder(false),
   applycrop: () => applyCrop(),
   cancelcrop: () => setTool('select'),
   combine: () => openCombine(),
@@ -630,7 +651,7 @@ cropWrap.append(cropButton, el('div', { className: 'popup menu', id: 'cropmenu',
   b.dataset.cropmode = m; b.dataset.i = `crop_${m}`;
   return b;
 })));
-for (const act of ['imagetools', 'combine']) {
+for (const act of ['imagetools']) {
   const b = el('button', { innerHTML: svg(act) }, el('span'));
   b.dataset.act = act;
   $('#moremenu').append(b);

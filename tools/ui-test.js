@@ -131,9 +131,6 @@ const check = (name, ok, extra = '') => { if (!ok) failed++; console.log(ok ? 'P
   await p.click('[data-popup=moremenu]'); await p.click('#moremenu [data-act=imagetools]'); await shot('imagetools');
   await p.locator('#bglist .swatch').nth(3).click(); s = await state(); check('background', s.size[0] === 1728 && s.n === 0, JSON.stringify(s));
   await shot('background');
-  await p.click('[data-popup=moremenu]'); await p.click('#moremenu [data-act=combine]'); await p.waitForSelector('.pick img[src]'); await p.locator('.pick').first().click(); await p.waitForTimeout(300);
-  s = await state(); check('combine', s.size[1] > 1028, JSON.stringify(s.size));
-  await key('Control+z'); check('undo combine', (await state()).size[1] === 1028);
   await key('a'); const bx = await p.locator('#canvas').boundingBox();
   await drag([bx.x + 40, bx.y + 40], [bx.x + 200, bx.y + 120]);
   await p.click('[data-act=history]'); await p.waitForSelector('.tile img[src]'); await shot('history');
@@ -212,6 +209,36 @@ const check = (name, ok, extra = '') => { if (!ok) failed++; console.log(ok ? 'P
   await write(); await shot('deltext'); await p.click('#deltext'); check('delete button on selected', await texts() === 0);
   await key('Control+z'); check('undo text delete', await texts() === 1); await key('Control+y');
   const y0 = (await p.locator('#canvas').boundingBox()).y; await write(); const y1 = (await p.locator('#canvas').boundingBox()).y; check('canvas does not jump', y0 === y1, `${y0} ${y1}`); await key('Delete');
+
+  // 자유 캔버스: 그림을 더하고, 옮기고, 크기를 바꾼다. 가림은 그림을 따라간다
+  await capture('full'); await p.waitForTimeout(250);
+  const imgs = () => p.evaluate(() => shapes.filter(s => s.type === 'image').map(s => [Math.round(s.x1), Math.round(s.y1), Math.round(s.x2 - s.x1), Math.round(s.y2 - s.y1)]));
+  await p.click('[data-popup=addmenu]'); await p.click('[data-act=addhistory]'); await p.waitForSelector('.pick img[src]'); await p.locator('.pick').first().click(); await p.waitForFunction(() => shapes.some(s => s.type === 'image'));
+  s = await state(); check('add from history grows canvas', s.types.includes('image') && (s.size[0] > 1600 || s.size[1] > 900), JSON.stringify(s.size));
+  const toScreen = async (x, y) => { const r = await p.locator('#canvas').boundingBox(); const w = await p.evaluate(() => canvas.width); return [r.x + x * r.width / w, r.y + y * r.width / w]; };
+  let [ix, iy, iw, ih] = (await imgs())[0];
+  await key('b'); await drag(await toScreen(ix + iw * .2, iy + ih * .2), await toScreen(ix + iw * .5, iy + ih * .4));
+  const mask = () => p.evaluate(() => { const m = shapes.find(s => s.type === 'solid'); return [Math.round(Math.min(m.x1, m.x2)), Math.round(Math.min(m.y1, m.y2))]; });
+  const m0 = await mask();
+  await key('v'); await drag(await toScreen(ix + iw * .8, iy + ih * .8), await toScreen(ix + iw * .8 - 300, iy + ih * .8 + 200));
+  const [jx, jy] = (await imgs())[0]; const m1 = await mask();
+  check('image moves freely, mask follows', (await state()).size[0] > 1600 && Math.abs(jy - iy) > 100 && Math.abs((m1[0] - jx) - (m0[0] - ix)) < 6 && Math.abs((m1[1] - jy) - (m0[1] - iy)) < 6, JSON.stringify([ix, iy, jx, jy, m0, m1]));
+  [ix, iy, iw, ih] = (await imgs())[0];
+  await drag(await toScreen(ix + iw, iy + ih), await toScreen(ix + iw * .5, iy + ih * .5));
+  const small = (await imgs())[0]; check('resize keeps ratio', Math.abs(small[2] - iw * .5) < 30 && Math.abs(small[3] / small[2] - ih / iw) < .02, JSON.stringify(small));
+  await shot('canvas');
+  await p.click('[data-act=back]'); await p.click('[data-act=front]');
+  await key('Delete'); check('delete image', (await imgs()).length === 0);
+  await key('Control+z'); check('undo delete image', (await imgs()).length === 1);
+  await p.evaluate(async () => { const c = document.createElement('canvas'); c.width = 200; c.height = 100; const x = c.getContext('2d'); x.fillStyle = '#f00'; x.fillRect(0, 0, 200, 100);
+    const file = new File([await new Promise(r => c.toBlob(r))], 'a.png', { type: 'image/png' }); const dt = new DataTransfer(); dt.items.add(file); document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true })); });
+  await p.waitForFunction(() => shapes.filter(s => s.type === 'image').length === 2); check('paste image', true);
+  const png = Buffer.from((await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 120; c.height = 80; return c.toDataURL(); })).split(',')[1], 'base64');
+  await p.setInputFiles('#addfile', { name: 'b.png', mimeType: 'image/png', buffer: png });
+  await p.waitForFunction(() => shapes.filter(s => s.type === 'image').length === 3); check('add from file', true);
+  await p.click('[data-act=history]'); await p.waitForSelector('.tile img[src]'); await p.locator('.tile').first().click(); await p.waitForTimeout(400);
+  check('reopen canvas with images', (await imgs()).length === 3);
+  await p.click('[data-popup=addmenu]'); await p.click('#addmenu [data-act=blank]'); await p.waitForTimeout(200); s = await state(); check('blank canvas', s.size[0] === 1600 && s.n === 0);
 
   await capture('scroll'); await shot('scrollpick'); await drag([100, 100], [600, 500]); await p.waitForTimeout(200);
   check('scroll capture call', await p.evaluate(() => calls.some(x => x[0] === 'scroll_capture' && x[1].w > 100 && x[1].h > 100)));

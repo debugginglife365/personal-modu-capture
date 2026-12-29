@@ -44,18 +44,6 @@ function decorate(colors, pad) {
   change([], c);
 }
 
-// 다른 캡처(히스토리)를 아래나 오른쪽에 붙인다
-async function combine(id, down) {
-  const other = await createImageBitmap(await histImage(id, 'image'));
-  const src = flatten();
-  const c = down ? canvasOf(Math.max(src.width, other.width), src.height + other.height) : canvasOf(src.width + other.width, Math.max(src.height, other.height));
-  const x = c.getContext('2d');
-  x.fillStyle = '#ffffff'; x.fillRect(0, 0, c.width, c.height);
-  x.drawImage(src, 0, 0);
-  x.drawImage(other, down ? 0 : src.width, down ? src.height : 0);
-  change([], c);
-}
-
 function openImageDialog() {
   if (!base) return;
   closePopups(); commitText();
@@ -73,7 +61,7 @@ async function openCombine() {
     const img = el('img', { alt: histWhen(id) });
     histImage(id, 'image').then(b => { img.onload = () => URL.revokeObjectURL(img.src); img.src = URL.createObjectURL(b); });
     const b = el('button', { className: 'pick', ariaLabel: histWhen(id) }, img);
-    b.addEventListener('click', () => { $('#combine').close(); combine(id, $('#combinedown').checked).catch(e => toast(t('failed')(e))); });
+    b.addEventListener('click', () => { $('#combine').close(); histImage(id, 'image').then(fileImage).catch(e => toast(t('failed')(e))); });
     return b;
   }));
   if (!ids.length) box.append(el('p', { textContent: t('nocombine') }));

@@ -108,6 +108,7 @@ async function openItem(id) {
   edit(image, false);
   histId = id; histSaved = image;
   if (shapeBytes) shapes = JSON.parse(new TextDecoder().decode(new Uint8Array(shapeBytes)));
+  await Promise.all(shapes.filter(s => s.type === 'image').map(s => Draw.load(s.data)));
   paint();
 }
 

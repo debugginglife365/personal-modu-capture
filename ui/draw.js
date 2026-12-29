@@ -6,6 +6,17 @@
   const textStyle = s => ({ size: s.size || s.width * 7, bold: s.bold !== false, italic: !!s.italic, underline: !!s.underline, strike: !!s.strike });
   const font = s => { const t = textStyle(s); return `${t.italic ? 'italic ' : ''}${t.bold ? 700 : 400} ${t.size}px Pretendard, sans-serif`; };
 
+  // 붙인 그림은 data URL로 도형 안에 담는다(되돌리기와 히스토리가 그대로 동작한다)
+  const pictures = new Map();
+  function load(data) {
+    if (pictures.has(data)) return pictures.get(data).ready;
+    const img = new Image();
+    const entry = { img, ready: new Promise((ok, fail) => { img.onload = () => ok(img); img.onerror = fail; }) };
+    pictures.set(data, entry);
+    img.src = data;
+    return entry.ready;
+  }
+
   function bounds(s) {
     if (s.points) {
       const xs = s.points.map(p => p[0]), ys = s.points.map(p => p[1]);
@@ -17,10 +28,14 @@
     return box(s);
   }
 
+  // 주석은 늘 그림 위에 그려지므로 먼저 잡는다
   function hit(shapes, x, y, pad) {
-    for (let i = shapes.length - 1; i >= 0; i--) {
-      const b = bounds(shapes[i]);
-      if (x >= b.x - pad && x <= b.x + b.w + pad && y >= b.y - pad && y <= b.y + b.h + pad) return i;
+    for (const images of [false, true]) {
+      for (let i = shapes.length - 1; i >= 0; i--) {
+        if ((shapes[i].type === 'image') !== images) continue;
+        const b = bounds(shapes[i]);
+        if (x >= b.x - pad && x <= b.x + b.w + pad && y >= b.y - pad && y <= b.y + b.h + pad) return i;
+      }
     }
     return -1;
   }
@@ -170,11 +185,24 @@
     const ctx = canvas.getContext('2d');
     if (canvas.width !== base.width || canvas.height !== base.height) { canvas.width = base.width; canvas.height = base.height; }
     ctx.drawImage(base, 0, 0);
+    let under = base;
+    const images = shapes.filter(s => s.type === 'image');
+    if (images.length) {
+      for (const s of images) {
+        const p = pictures.get(s.data);
+        if (p && p.img.complete && p.img.naturalWidth) { const b = box(s); ctx.drawImage(p.img, b.x, b.y, b.w, b.h); }
+      }
+      // 모자이크·블러·지우기는 붙인 그림까지 합쳐진 모습을 가려야 한다
+      under = document.createElement('canvas');
+      under.width = base.width; under.height = base.height;
+      under.getContext('2d').drawImage(canvas, 0, 0);
+    }
+    const marks = shapes.filter(s => s.type !== 'image');
     const masks = s => ['mosaic', 'solid', 'blur', 'erase'].includes(s.type);
-    shapes.filter(masks).forEach(s => shape(ctx, base, s));
-    shapes.filter(s => !masks(s)).forEach(s => shape(ctx, base, s));
+    marks.filter(masks).forEach(s => shape(ctx, under, s));
+    marks.filter(s => !masks(s)).forEach(s => shape(ctx, under, s));
   }
 
-  const api = { box, bounds, hit, move, shape, render, textStyle, font };
+  const api = { box, bounds, hit, move, shape, render, textStyle, font, load };
   if (typeof module !== 'undefined') module.exports = api; else root.Draw = api;
 })(this);
