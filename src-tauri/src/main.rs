@@ -191,6 +191,7 @@ async fn scroll_capture(app: AppHandle, x: u32, y: u32, w: u32, h: u32) -> R<()>
     if w < 40 || h < 80 {
         return Err("영역을 더 크게 선택하세요".into());
     }
+    app.get_webview_window("main").ok_or("no window")?.hide().map_err(s)?;
     let worker = app.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
         std::thread::sleep(Duration::from_millis(400));
@@ -234,10 +235,11 @@ fn hotkey_status(state: State<Shot>) -> (String, bool) {
 #[tauri::command]
 fn leave_overlay(app: AppHandle, hide: bool) -> R<()> {
     let win = app.get_webview_window("main").ok_or("no window")?;
+    // 전체 화면을 푸는 동작이 숨긴 창을 다시 띄우므로, 먼저 풀고 숨긴다
+    win.set_fullscreen(false).map_err(s)?;
     if hide {
         win.hide().map_err(s)?;
     }
-    win.set_fullscreen(false).map_err(s)?;
     if !hide {
         fit_to_work_area(&win).map_err(s)?;
     }
