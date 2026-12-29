@@ -1,7 +1,15 @@
 {
   "bundle": {
-    "targets": ["app"],
+    "targets": [
+      "app"
+    ],
     "createUpdaterArtifacts": false,
-    "macOS": { "minimumSystemVersion": "13.0", "signingIdentity": "-" }
+    "macOS": {
+      "minimumSystemVersion": "13.0",
+      "signingIdentity": "-",
+      "files": {
+        "Resources/icon.icns": "icons/icon.icns"
+      }
+    }
   }
 }
