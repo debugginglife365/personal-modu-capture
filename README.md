@@ -1,8 +1,16 @@
+<div align="center">
+
+<img src="assets/capture.png" alt="" width="96">
+
 # 모두의 캡쳐
 
-Windows, macOS, Ubuntu를 위한 오픈소스 화면 캡처·녹화 앱. 한국어 개인정보를 기기 안에서 가려 준다.
+화면을 캡처하고 한국어 개인정보를 기기 안에서 가려 줍니다. 자동 가림은 빠뜨릴 수 있어 확인이 필요합니다.
 
-**개발 중인 시험판입니다. 지금은 Windows 설치 파일만 있습니다.** → [릴리스](https://github.com/debugginglife365/personal-modu-capture/releases/latest)
+<sub>개발 중인 시험판입니다. 지금은 Windows 설치 파일만 있습니다.</sub>
+
+<a href="https://github.com/debugginglife365/personal-modu-capture/releases/latest"><img src="assets/btn-win.svg" alt="Windows 다운로드" height="36"></a> <a href="https://modu.life-debugging.com"><img src="assets/btn-site.svg" alt="다운로드 사이트" height="36"></a>
+
+</div>
 
 ## 지금 되는 것
 - 스크롤 캡처, 히스토리(자동 보관, 가리기 전 원본 포함), 핀 창, 저장 폴더·파일 이름 설정
