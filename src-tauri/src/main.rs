@@ -278,11 +278,10 @@ fn leave_overlay(app: AppHandle, hide: bool) -> R<()> {
     let win = app.get_webview_window("main").ok_or("no window")?;
     // 전체 화면을 푸는 동작이 숨긴 창을 다시 띄우므로, 먼저 풀고 숨긴다
     win.set_fullscreen(false).map_err(s)?;
+    // 숨길 때도 자리를 잡아 둔다. 다시 띄울 때 작업 표시줄에 가리지 않는다
+    fit_to_work_area(&win).map_err(s)?;
     if hide {
         win.hide().map_err(s)?;
-    }
-    if !hide {
-        fit_to_work_area(&win).map_err(s)?;
     }
     Ok(())
 }
