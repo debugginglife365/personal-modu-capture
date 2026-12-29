@@ -439,7 +439,21 @@ async fn update_check(app: AppHandle) -> R<Option<String>> {
 #[tauri::command]
 async fn update_install(app: AppHandle) -> R<()> {
     let update = find_update(&app).await?.ok_or("새 버전이 없습니다")?;
-    update.download_and_install(|_, _| {}, || {}).await.map_err(|e| chain(&e))?;
+    let (mut got, mut shown) = (0u64, None);
+    update
+        .download_and_install(
+            |chunk, total| {
+                got += chunk as u64;
+                let pct = total.filter(|t| *t > 0).map(|t| (got * 100 / t).min(100));
+                if pct != shown {
+                    shown = pct;
+                    let _ = app.emit("update-progress", pct);
+                }
+            },
+            || {},
+        )
+        .await
+        .map_err(|e| chain(&e))?;
     app.restart()
 }
 

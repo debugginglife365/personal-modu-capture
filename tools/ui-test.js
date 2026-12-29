@@ -35,7 +35,8 @@ const check = (name, ok, extra = '') => { if (!ok) failed++; console.log(ok ? 'P
         if (cmd === 'history_delete') { arg.ids.forEach(i => h[i].gone = true); return; }
         if (cmd === 'history_restore') { arg.ids.forEach(i => delete h[i].gone); return; }
         if (cmd === 'app_version') return '0.2.0';
-        if (cmd === 'update_check') return '0.3.0';
+        if (cmd === 'update_check') { await window.updWait; return window.upd === undefined ? '0.3.0' : window.upd; }
+        if (cmd === 'update_install') return new Promise((_, no) => { window.updFail = no; });
         if (cmd === 'folders') return { save: 'C:\\Users\\tester\\Pictures\\모두의 캡쳐', history: 'C:\\Users\\tester\\AppData\\Local\\ModuCapture\\history' };
         if (cmd === 'folder_pick') return true;
         if (cmd === 'name_rule') return '캡쳐_{time}';
@@ -266,6 +267,19 @@ const check = (name, ok, extra = '') => { if (!ok) failed++; console.log(ok ? 'P
   await p.click('[data-act=settings]'); await p.click('[data-act=histclear]'); await p.click('[data-act=histclearok]'); await p.waitForSelector('#toast:popover-open'); await shot('cleared-toast');
   check('clear all after confirm', await p.evaluate(() => calls.some(x => x[0] === 'history_prune' && x[1].days === 0)));
   check('toast above dialog', await toastOnTop() && await p.locator('dialog#settings[open]').count() === 1);
+  await key('Escape');
+  // 업데이트: 설정 창 안에서 확인 → 설치 → 진행률
+  await p.click('[data-act=settings]');
+  const btn = p.locator('#checkbtn'), label = () => btn.innerText();
+  check('settings shows install button', /0\.3\.0/.test(await label()) && await btn.evaluate(b => b.classList.contains('primary')));
+  await btn.click(); await p.evaluate(() => emit('update-progress', 45));
+  check('progress shown', /45%/.test(await label()) && await btn.isDisabled(), await label()); await shot('update-progress');
+  await p.evaluate(() => updFail('network down')); await p.waitForTimeout(100);
+  check('install failure shown', !(await btn.isDisabled()) && /network down/.test(await p.locator('#updatestate').innerText()));
+  await p.evaluate(() => { newVersion = null; window.upd = null; window.updWait = new Promise(r => window.updGo = r); renderUpdate(); });
+  await btn.click(); check('checking state', await btn.isDisabled()); await shot('update-checking');
+  await p.evaluate(() => updGo()); await p.waitForTimeout(100);
+  check('latest state', !(await btn.isDisabled()) && (await p.locator('#updatestate').innerText()).length > 0);
   await key('Escape');
   check('no page errors', !errors.length, JSON.stringify(errors));
   console.log(failed ? `${failed} FAILED` : 'ALL PASS');
