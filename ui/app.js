@@ -5,7 +5,7 @@ const canvas = $('#canvas'), overlay = $('#overlay'), textinput = $('#textinput'
 
 const TEXT = {
   ko: { region: '영역 캡처', full: '전체 화면', size: '굵기', undo: '되돌리기', redo: '다시', saveas: '다른 이름', save: '저장', copy: '복사', theme: '밝기', help: '단축키', keys: '단축키', close: '닫기',
-    brand: '편집기', addto: '캔버스에 추가', addregion: '새 캡처', addhistory: '히스토리에서', addfile: '파일에서', blank: '빈 캔버스', pastehint: 'Ctrl+V로 붙여넣기', front: '맨 앞으로', toback: '맨 뒤로', imagetip: '끌어서 옮기고 모서리로 크기 조절(Shift는 자유 비율)', deltext: '글 상자 삭제', crop_edges: '테두리 조절', crop_area: '영역 끌기', applycrop: '자르기 적용', cancel: '취소', fontsize: '글자 크기', bold: '굵게 (Ctrl+B)', italic: '기울임 (Ctrl+I)', underline: '밑줄 (Ctrl+U)', strikeline: '취소선', croptip: '모서리나 변을 끌어 좁힌 뒤 Enter', anywhere: '어디서나', presskey: '키를 누르세요…', nokey: '없음', taken: n => `'${n}'에 있던 키를 옮겼습니다`, reserved: 'Enter, Tab, ?는 쓸 수 없습니다', needmod: '전역 단축키는 Ctrl·Alt·Shift 조합이나 F1~F12, PrintScreen만 됩니다', resetkeys: '기본값으로', keyhelp: '바꿀 키를 누른 뒤 새 키를 입력합니다. Backspace는 지우기, Esc는 취소입니다.', scroll: '스크롤 캡처', namerule: '파일 이름', scrollguide: '스크롤할 영역을 끌어서 선택하세요 · 고정 머리말은 빼고 고르면 좋습니다 · Esc 취소', blur: '블러', erase: '지우기', spotlight: '강조(주변 어둡게)', invert: '색 반전', magnify: '돋보기', ruler: '자', picker: '색 추출', sticker: '스티커', imagetools: '보정 · 배경 꾸미기', combine: '이미지 합치기', picked: h => `${h} 색을 골라 복사했습니다`, bright: '밝기', contrast: '대비', apply_: '적용', background: '배경 꾸미기', padding: '여백', below: '아래에 붙이기(끄면 오른쪽)', nocombine: '합칠 다른 캡처가 히스토리에 없습니다.', change: '변경', open: '열기', histfolder: '히스토리 폴더', moved: '폴더를 바꿨습니다', history: '히스토리', pin: '화면에 고정', back: '편집기로', all: '전체 선택', none_: '전체 해제', openfolder: '폴더 열기', delete: '삭제', histemptytitle: '아직 보관한 캡처가 없습니다', histsetting: '히스토리 보관(일)', off: '끄기', histclear: '보관한 캡처', clearall: '전부 지우기', cleared: '보관한 캡처를 모두 지웠습니다', deleted: n => `${n}개를 지웠습니다. Ctrl+Z로 되살립니다.`, histkeep: d => `캡처는 가리기 전 원본까지 이 PC에 ${d}일 동안 보관합니다.`, histdisabled: '히스토리를 꺼서 새 캡처는 보관하지 않습니다.', version: '버전', check: '업데이트 확인', latest: '최신 버전입니다.', update: v => `새 버전 ${v} 설치`, installing: '내려받아 설치합니다. 끝나면 다시 켜집니다.', newcap: '새 캡처', window: '창', color: '색상', more: '더 보기', shape: '도형', redact: '자동 가림', ocr: '글자 인식 · QR', settings: '설정', language: '언어', system: '시스템', light: '라이트', dark: '다크', folder: '저장 위치', emptytitle: '무엇을 캡처할까요?',
+    brand: '편집기', shape: '도형', savedcolors: '저장한 색', newcaphint: '지금 화면을 닫고 새로 캡처', addhint: '지금 캔버스에 더하기', addto: '추가', addregion: '영역 캡처해 더하기', addhistory: '히스토리에서', addfile: '파일에서', blank: '새 빈 캔버스', pastehint: 'Ctrl+V로 붙여넣기', front: '맨 앞으로', toback: '맨 뒤로', imagetip: '모서리로 크기 조절 · Shift 자유 비율', deltext: '글 상자 삭제', crop_edges: '테두리 조절', crop_area: '영역 끌기', applycrop: '자르기 적용', cancel: '취소', fontsize: '글자 크기', bold: '굵게 (Ctrl+B)', italic: '기울임 (Ctrl+I)', underline: '밑줄 (Ctrl+U)', strikeline: '취소선', croptip: '모서리나 변을 끌어 좁힌 뒤 Enter', anywhere: '어디서나', presskey: '키를 누르세요…', nokey: '없음', taken: n => `'${n}'에 있던 키를 옮겼습니다`, reserved: 'Enter, Tab, ?는 쓸 수 없습니다', needmod: '전역 단축키는 Ctrl·Alt·Shift 조합이나 F1~F12, PrintScreen만 됩니다', resetkeys: '기본값으로', keyhelp: '바꿀 키를 누른 뒤 새 키를 입력합니다. Backspace는 지우기, Esc는 취소입니다.', scroll: '스크롤 캡처', namerule: '파일 이름', scrollguide: '스크롤할 영역을 끌어서 선택하세요 · 고정 머리말은 빼고 고르면 좋습니다 · Esc 취소', blur: '블러', erase: '지우기', spotlight: '강조(주변 어둡게)', invert: '색 반전', magnify: '돋보기', ruler: '자', picker: '색 추출', sticker: '스티커', imagetools: '보정 · 배경 꾸미기', combine: '이미지 합치기', picked: h => `${h} 색을 골라 복사했습니다`, bright: '밝기', contrast: '대비', apply_: '적용', background: '배경 꾸미기', padding: '여백', below: '아래에 붙이기(끄면 오른쪽)', nocombine: '합칠 다른 캡처가 히스토리에 없습니다.', change: '변경', open: '열기', histfolder: '히스토리 폴더', moved: '폴더를 바꿨습니다', history: '히스토리', pin: '화면에 고정', back: '편집기로', all: '전체 선택', none_: '전체 해제', openfolder: '폴더 열기', delete: '삭제', histemptytitle: '아직 보관한 캡처가 없습니다', histsetting: '히스토리 보관(일)', off: '끄기', histclear: '보관한 캡처', clearall: '전부 지우기', cleared: '보관한 캡처를 모두 지웠습니다', deleted: n => `${n}개를 지웠습니다. Ctrl+Z로 되살립니다.`, histkeep: d => `캡처는 가리기 전 원본까지 이 PC에 ${d}일 동안 보관합니다.`, histdisabled: '히스토리를 꺼서 새 캡처는 보관하지 않습니다.', version: '버전', check: '업데이트 확인', latest: '최신 버전입니다.', update: v => `새 버전 ${v} 설치`, installing: '내려받아 설치합니다. 끝나면 다시 켜집니다.', newcap: '새 캡처', window: '창', color: '색상', more: '더 보기', shape: '도형', redact: '자동 가림', ocr: '글자 인식 · QR', settings: '설정', language: '언어', system: '시스템', light: '라이트', dark: '다크', folder: '저장 위치', emptytitle: '무엇을 캡처할까요?',
     delay: n => n ? `지연: ${n}초` : '지연: 없음', reading: '읽는 중…', found: '찾은 항목', review: '기기 안에서 찾은 항목을 확인하세요', none: '찾은 개인정보가 없습니다.', unsure: '추정', style: '가림 방식', apply: '선택 항목 가리기', applied: n => `${n}곳을 가렸습니다`, caution: '자동 인식은 빠뜨릴 수 있습니다. 공유 전에 확인하세요.', result: '인식 결과', copytext: '텍스트 복사', notext: '읽은 글자가 없습니다.', qr: 'QR · 바코드', winguide: '창을 눌러 선택 · Tab 영역 · Enter 전체 · Esc 취소',
     select: '선택', arrow: '화살표', rect: '사각형', ellipse: '원', line: '선', pen: '펜', highlight: '형광펜', text: '글자', number: '번호', mosaic: '모자이크', solid: '검정 가림', crop: '자르기',
     hint: k => `${k}를 누르면 어디서나 영역을 캡처합니다.`, nohint: k => `${k}를 다른 프로그램이 쓰고 있어 단축키를 켜지 못했습니다.`,
@@ -13,7 +13,7 @@ const TEXT = {
     guide: '끌어서 영역 선택 · Tab 창 · Enter 전체 · R 직전 영역 · Esc 취소', mosaicWarn: '모자이크는 복원될 수 있습니다. 중요한 정보는 검정 가림을 쓰세요.',
     k_capture: '영역 캡처(어디서나)', k_delete: '선택한 도형 삭제', k_tool: '도구 고르기', k_esc: '선택 해제 / 창 숨기기' },
   en: { region: 'Region', full: 'Full screen', size: 'Width', undo: 'Undo', redo: 'Redo', saveas: 'Save as', save: 'Save', copy: 'Copy', theme: 'Theme', help: 'Shortcuts', keys: 'Shortcuts', close: 'Close',
-    brand: 'Editor', addto: 'Add to canvas', addregion: 'New capture', addhistory: 'From history', addfile: 'From file', blank: 'Blank canvas', pastehint: 'Paste with Ctrl+V', front: 'Bring to front', toback: 'Send to back', imagetip: 'Drag to move, corners to resize (Shift: free ratio)', deltext: 'Delete text', crop_edges: 'Adjust edges', crop_area: 'Drag an area', applycrop: 'Apply crop', cancel: 'Cancel', fontsize: 'Font size', bold: 'Bold (Ctrl+B)', italic: 'Italic (Ctrl+I)', underline: 'Underline (Ctrl+U)', strikeline: 'Strikethrough', croptip: 'Drag corners or edges, then press Enter', anywhere: 'anywhere', presskey: 'Press keys…', nokey: 'None', taken: n => `Moved the key from '${n}'`, reserved: 'Enter, Tab and ? are reserved', needmod: 'Global shortcuts need Ctrl/Alt/Shift, F1–F12 or PrintScreen', resetkeys: 'Reset', keyhelp: 'Click a key, then press the new one. Backspace clears, Esc cancels.', scroll: 'Scrolling capture', namerule: 'File name', scrollguide: 'Drag over the area to scroll · Esc cancel', blur: 'Blur', erase: 'Erase', spotlight: 'Spotlight', invert: 'Invert', magnify: 'Magnifier', ruler: 'Ruler', picker: 'Color picker', sticker: 'Sticker', imagetools: 'Adjust · background', combine: 'Combine images', picked: h => `Picked and copied ${h}`, bright: 'Brightness', contrast: 'Contrast', apply_: 'Apply', background: 'Background', padding: 'Padding', below: 'Add below (off: to the right)', nocombine: 'No other capture in history to combine.', change: 'Change', open: 'Open', histfolder: 'History folder', moved: 'Folder changed', history: 'History', pin: 'Pin to screen', back: 'Editor', all: 'Select all', none_: 'Clear', openfolder: 'Open folder', delete: 'Delete', histemptytitle: 'No captures yet', histsetting: 'Keep history (days)', off: 'Off', histclear: 'Stored captures', clearall: 'Delete all', cleared: 'All stored captures were deleted', deleted: n => `Deleted ${n}. Press Ctrl+Z to restore.`, histkeep: d => `Captures, including unredacted originals, stay on this PC for ${d} days.`, histdisabled: 'History is off. New captures are not stored.', version: 'Version', check: 'Check for updates', latest: 'You are up to date.', update: v => `Install ${v}`, installing: 'Downloading and installing. The app will restart.', newcap: 'New capture', window: 'Window', color: 'Color', more: 'More tools', shape: 'Shapes', redact: 'Auto redact', ocr: 'Text · QR', settings: 'Settings', language: 'Language', system: 'System', light: 'Light', dark: 'Dark', folder: 'Save location', emptytitle: 'What would you like to capture?',
+    brand: 'Editor', shape: 'Shapes', savedcolors: 'Saved colors', newcaphint: 'Start over with a new capture', addhint: 'Add to the current canvas', addto: 'Add', addregion: 'Capture a region to add', addhistory: 'From history', addfile: 'From file', blank: 'New blank canvas', pastehint: 'Paste with Ctrl+V', front: 'Bring to front', toback: 'Send to back', imagetip: 'Corners resize · Shift: free', deltext: 'Delete text', crop_edges: 'Adjust edges', crop_area: 'Drag an area', applycrop: 'Apply crop', cancel: 'Cancel', fontsize: 'Font size', bold: 'Bold (Ctrl+B)', italic: 'Italic (Ctrl+I)', underline: 'Underline (Ctrl+U)', strikeline: 'Strikethrough', croptip: 'Drag corners or edges, then press Enter', anywhere: 'anywhere', presskey: 'Press keys…', nokey: 'None', taken: n => `Moved the key from '${n}'`, reserved: 'Enter, Tab and ? are reserved', needmod: 'Global shortcuts need Ctrl/Alt/Shift, F1–F12 or PrintScreen', resetkeys: 'Reset', keyhelp: 'Click a key, then press the new one. Backspace clears, Esc cancels.', scroll: 'Scrolling capture', namerule: 'File name', scrollguide: 'Drag over the area to scroll · Esc cancel', blur: 'Blur', erase: 'Erase', spotlight: 'Spotlight', invert: 'Invert', magnify: 'Magnifier', ruler: 'Ruler', picker: 'Color picker', sticker: 'Sticker', imagetools: 'Adjust · background', combine: 'Combine images', picked: h => `Picked and copied ${h}`, bright: 'Brightness', contrast: 'Contrast', apply_: 'Apply', background: 'Background', padding: 'Padding', below: 'Add below (off: to the right)', nocombine: 'No other capture in history to combine.', change: 'Change', open: 'Open', histfolder: 'History folder', moved: 'Folder changed', history: 'History', pin: 'Pin to screen', back: 'Editor', all: 'Select all', none_: 'Clear', openfolder: 'Open folder', delete: 'Delete', histemptytitle: 'No captures yet', histsetting: 'Keep history (days)', off: 'Off', histclear: 'Stored captures', clearall: 'Delete all', cleared: 'All stored captures were deleted', deleted: n => `Deleted ${n}. Press Ctrl+Z to restore.`, histkeep: d => `Captures, including unredacted originals, stay on this PC for ${d} days.`, histdisabled: 'History is off. New captures are not stored.', version: 'Version', check: 'Check for updates', latest: 'You are up to date.', update: v => `Install ${v}`, installing: 'Downloading and installing. The app will restart.', newcap: 'New capture', window: 'Window', color: 'Color', more: 'More tools', shape: 'Shapes', redact: 'Auto redact', ocr: 'Text · QR', settings: 'Settings', language: 'Language', system: 'System', light: 'Light', dark: 'Dark', folder: 'Save location', emptytitle: 'What would you like to capture?',
     delay: n => n ? `Delay: ${n}s` : 'Delay: none', reading: 'Reading…', found: 'Detected items', review: 'Review items found on this device', none: 'No personal data found.', unsure: 'likely', style: 'Redaction style', apply: 'Redact selected', applied: n => `Redacted ${n} areas`, caution: 'Detection can miss items. Review before sharing.', result: 'Recognized text', copytext: 'Copy text', notext: 'No text found.', qr: 'QR · Barcode', winguide: 'Click a window · Tab region · Enter full · Esc cancel',
     select: 'Select', arrow: 'Arrow', rect: 'Rectangle', ellipse: 'Ellipse', line: 'Line', pen: 'Pen', highlight: 'Highlight', text: 'Text', number: 'Number', mosaic: 'Pixelate', solid: 'Black out', crop: 'Crop',
     hint: k => `Press ${k} anywhere to capture a region.`, nohint: k => `${k} is used by another program, so the shortcut is off.`,
@@ -23,8 +23,10 @@ const TEXT = {
 };
 // [이름, 단축키, 아이콘]
 const TOOLS = [['select', 'V', 'select'], ['arrow', 'A', 'arrow'], ['rect', 'R', 'shape'], ['ellipse', 'O', 'shape'], ['line', 'L', 'line'], ['pen', 'P', 'pen'], ['highlight', 'H', 'highlight'], ['text', 'T', 'text'], ['number', 'N', 'number'], ['mosaic', 'M', 'mosaic'], ['solid', 'B', 'solid'], ['crop', 'C', 'crop'], ['blur', 'U', 'blur'], ['erase', 'E', 'erase'], ['spotlight', 'S', 'spotlight'], ['invert', 'I', 'invert'], ['magnify', 'G', 'magnify'], ['ruler', 'D', 'ruler'], ['picker', 'K', 'picker'], ['sticker', 'J', 'sticker']];
-const BAR = ['select', 'arrow', 'rect', 'line', 'pen', 'highlight', 'text', 'number', 'redact', 'crop', 'ocr', 'pin', 'undo', 'redo'];
-const MORE = ['ellipse', 'solid', 'mosaic', 'blur', 'erase', 'spotlight', 'invert', 'magnify', 'ruler', 'picker', 'sticker'];
+// 용도별 묶음. {id, tools}는 눌러서 펼치는 버튼이다.
+const GROUPS = [['select', 'crop'], ['arrow', { id: 'shape', tools: ['rect', 'ellipse', 'line'] }, 'pen', 'highlight'], ['text', 'number', { id: 'sticker', tools: [] }],
+  [{ id: 'redact', tools: ['solid', 'mosaic', 'blur', 'erase'] }], ['ocr', 'pin'], ['undo', 'redo']];
+const MORE = ['spotlight', 'invert', 'magnify', 'ruler', 'picker'];
 const svg = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[n]}</svg>`;
 const COLORS = ['#ff3b30', '#ff9500', '#ffcc00', '#34c759', '#007aff', '#000000', '#ffffff'];
 
@@ -42,8 +44,9 @@ function applyLang() {
   document.documentElement.lang = lang;
   document.querySelectorAll('[data-i]').forEach(e => e.textContent = t(e.dataset.i));
   document.querySelectorAll('[data-tipkey]').forEach(e => { e.dataset.tip = t(e.dataset.tipkey); e.setAttribute('aria-label', e.dataset.tip); });
-  document.querySelectorAll('#bar [data-tool]').forEach(e => { e.dataset.tip = `${toolName(e.dataset.tool)} ${keyLabel('tool.' + e.dataset.tool)}`.trim(); e.setAttribute('aria-label', e.dataset.tip); });
-  document.querySelectorAll('#moremenu [data-tool] span').forEach(e => e.textContent = toolName(e.parentElement.dataset.tool));
+  document.querySelectorAll('#bar .toolgroup > [data-tool], #bar .toolgroup > .popup-wrap > [data-tool]').forEach(e => { e.dataset.tip = `${toolName(e.dataset.tool)} ${keyLabel('tool.' + e.dataset.tool)}`.trim(); e.setAttribute('aria-label', e.dataset.tip); });
+  document.querySelectorAll('#bar .popup.menu [data-tool] span').forEach(e => e.textContent = `${toolName(e.parentElement.dataset.tool)}`);
+  document.querySelectorAll('#redactmenu [data-act=redact] span').forEach(e => e.textContent = t('redact'));
   document.querySelectorAll('[data-lang]').forEach(e => e.classList.toggle('on', e.dataset.lang === lang));
   $('#hint').textContent = (hotkey[1] ? t('hint') : t('nohint'))(hotkey[0]);
   $('#delay').textContent = t('delay')(delay);
@@ -73,6 +76,7 @@ function setTool(name) {
   tool = name; selected = -1;
   startCrop();
   document.querySelectorAll('[data-tool]').forEach(e => e.classList.toggle('on', e.dataset.tool === name));
+  markGroups();
   if (name === 'mosaic' || name === 'blur') toast(t('mosaicWarn'));
   paint();
 }
@@ -413,10 +417,16 @@ function checkbox(checked, onchange) {
   return c;
 }
 
+// 펼침 버튼은 그 안의 도구를 쓰는 중이면 켜진 모습이 된다
+function markGroups() {
+  document.querySelectorAll('.grouptrigger').forEach(b => b.classList.toggle('on', !!b.parentElement.querySelector('.popup .on')));
+}
+
 function renderSide() {
   const side = $('#side');
   side.hidden = !panel;
   document.querySelectorAll('[data-panel]').forEach(b => b.classList.toggle('on', b.dataset.panel === panel));
+  markGroups();
   if (!panel) { requestAnimationFrame(paint); return; }
   const kids = [el('h3', { textContent: t(panel === 'redact' ? 'redact' : 'ocr') })];
   if (!analysis || analysis === 'loading') kids.push(el('p', { textContent: t('reading') }));
@@ -578,7 +588,6 @@ function keepInside(p) {
 }
 
 function showColor() {
-  $('#current').style.background = color;
   document.querySelectorAll('[data-color]').forEach(x => x.classList.toggle('on', x.dataset.color === color));
 }
 
@@ -628,19 +637,50 @@ document.addEventListener('pointerover', e => {
 });
 
 document.querySelectorAll('[data-icon]').forEach(e => e.innerHTML = svg(e.dataset.icon));
-$('#tools').replaceChildren(...BAR.map(id => {
+
+function barButton(id) {
   const tool = TOOLS.find(x => x[0] === id);
   const b = el('button', { className: 'icon', innerHTML: svg(tool ? tool[2] : id) });
   if (tool) b.dataset.tool = id;
-  else { b.dataset.act = id; b.dataset.tipkey = id; if (id === 'redact' || id === 'ocr') b.dataset.panel = id; }
+  else { b.dataset.act = id; b.dataset.tipkey = id; if (id === 'ocr') b.dataset.panel = id; }
   return b;
-}));
+}
+
+function menuItem(id, icon) {
+  return el('button', { type: 'button', innerHTML: svg(icon) }, el('span'));
+}
+
+function barGroup({ id, tools }) {
+  const trigger = el('button', { className: 'icon grouptrigger', innerHTML: svg(id === 'redact' ? 'redact' : id) + `<span class="chev">${svg('down')}</span>` });
+  trigger.dataset.popup = `${id}menu`;
+  trigger.dataset.tipkey = id;
+  const menu = el('div', { className: 'popup menu', id: `${id}menu`, hidden: true });
+  if (id === 'redact') {
+    const auto = menuItem('redact', 'redact');
+    auto.dataset.act = 'redact'; auto.dataset.panel = 'redact';
+    menu.append(auto);
+  }
+  for (const name of tools) {
+    const b = menuItem(name, TOOLS.find(x => x[0] === name)[2]);
+    b.dataset.tool = name;
+    menu.append(b);
+  }
+  if (id === 'sticker') menu.append(el('div', { id: 'stickers' }));
+  return el('div', { className: 'popup-wrap' }, trigger, menu);
+}
+
+$('#tools').replaceChildren(...GROUPS.map(g => el('div', { className: 'toolgroup' }, ...g.map(x => typeof x === 'string' ? barButton(x) : barGroup(x)))));
 $('#moremenu').replaceChildren(el('b', { textContent: '' }), ...MORE.map(id => {
-  const b = el('button', { innerHTML: svg(TOOLS.find(x => x[0] === id)[2]) }, el('span'));
+  const b = menuItem(id, TOOLS.find(x => x[0] === id)[2]);
   b.dataset.tool = id;
   return b;
 }));
 $('#moremenu b').dataset.i = 'more';
+for (const act of ['imagetools']) {
+  const b = el('button', { innerHTML: svg(act) }, el('span'));
+  b.dataset.act = act;
+  $('#moremenu').append(b);
+}
 // 자르기 버튼은 두 방식을 고르는 메뉴를 연다
 const cropButton = $('#tools [data-tool=crop]');
 cropButton.dataset.popup = 'cropmenu';
@@ -666,11 +706,14 @@ function renderColors() {
     color = c; showColor();
     if (selected >= 0) change(shapes.map((s, i) => i === selected ? { ...s, color } : s));
   });
-  $('#colors').replaceChildren(...COLORS.map(swatch), ...customColors().map(c => {
-    const del = el('button', { className: 'delcolor', textContent: '×', ariaLabel: `delete ${c}` });
+  $('#colors').replaceChildren(...COLORS.map(swatch), el('label', { className: 'addcolor' }, add));
+  // 직접 만든 색은 따로 펼쳐 본다. 옵션 줄의 너비가 늘지 않는다
+  $('#savedwrap').hidden = !customColors().length;
+  $('#saved').replaceChildren(...customColors().map(c => {
+    const del = el('button', { className: 'delcolor', innerHTML: svg('close'), ariaLabel: `delete ${c}` });
     del.dataset.delcolor = c;
     return el('span', { className: 'custom' }, swatch(c), del);
-  }), el('label', { className: 'addcolor' }, add));
+  }));
   showColor();
 }
 function saveColors(list) { store.set('colors', JSON.stringify(list)); renderColors(); }

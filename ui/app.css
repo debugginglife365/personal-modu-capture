@@ -20,7 +20,10 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 #top{height:54px;flex:none;display:flex;align-items:center;gap:12px;padding:0 16px;background:var(--ad-card);border-bottom:1px solid var(--ad-line)}
 .brand{font-weight:700;white-space:nowrap}
 #bar{flex:none;display:flex;align-items:center;gap:2px;padding:8px 12px;background:var(--ad-card);border-bottom:1px solid var(--ad-line)}
-#tools{display:flex;gap:2px}
+#tools{display:flex;gap:0}
+.toolgroup{display:flex;gap:2px;padding:0 6px;border-right:1px solid var(--ad-line)}
+.toolgroup:first-child{padding-left:0}
+.toolgroup:last-child{border-right:0}
 .popup-wrap{position:relative;flex:none}
 .popup{position:absolute;z-index:40;top:calc(100% + 8px);left:0;min-width:180px;background:var(--ad-raised);border:1px solid var(--ad-line);border-radius:14px;padding:10px;box-shadow:0 8px 24px var(--ad-shadow)}
 .popup b{display:block;padding:4px 7px 8px;font-size:12px}
@@ -115,3 +118,26 @@ dialog#help{max-height:90vh;overflow:auto}
 #fontsize{width:64px;background:var(--ad-fill);border:1px solid var(--ad-line);border-radius:8px;padding:5px 8px}
 #sizemenu{min-width:80px;max-height:300px;overflow:auto}
 body.in-history #optrow{display:none}
+.topgroup{display:flex;gap:6px;align-items:center}
+.appmenu{border-left:1px solid var(--ad-line);padding-left:8px;gap:0}
+#top .popup-wrap.edit{display:block}
+body:not(.has-shot) #top .popup-wrap.edit{display:none}
+.grouptrigger{width:44px;gap:1px}
+.grouptrigger .chev{display:flex}
+.grouptrigger .chev svg{width:10px;height:10px}
+#optrow{display:flex;align-items:center;padding-left:12px}
+#optrow>.optbar{flex:1;min-width:0;border-left:1px solid var(--ad-line);margin-left:10px;padding-left:10px}
+#optrow>#cropbar{border-left:0;margin-left:0;padding-left:0}
+#commonopts{display:flex;align-items:center;gap:8px;color:var(--ad-sub);font-size:13px}
+#commonopts #colors{flex-wrap:nowrap;gap:6px}
+#commonopts .swatch{width:20px;height:20px}
+#commonopts .widthrow{margin:0;white-space:nowrap}
+#commonopts .widthrow input{width:88px}
+#commonopts output{min-width:34px}
+#commonopts .addcolor input{width:24px;height:24px}
+.optbar>span:not(.spacer){overflow:hidden;text-overflow:ellipsis}
+#saved{display:flex;flex-wrap:wrap;gap:8px;max-width:220px}
+.delcolor{display:none;place-items:center}
+.custom:hover .delcolor{display:grid}
+.delcolor svg{width:9px;height:9px}
+@media(max-width:900px){#commonopts .widthrow>span,#textbar>span{display:none}#commonopts{gap:5px}#commonopts #colors{gap:4px}#commonopts .swatch{width:18px;height:18px}#commonopts .widthrow input{width:64px}.toolgroup{padding:0 2px;gap:0}.grouptrigger{width:40px}}

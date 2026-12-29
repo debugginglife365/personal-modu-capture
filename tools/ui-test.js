@@ -93,22 +93,23 @@ const check = (name, ok, extra = '') => { if (!ok) failed++; console.log(ok ? 'P
   const c = await p.evaluate(() => calls.filter(x => /copy_image|save_image/.test(x[0])));
   check('copy/save calls', c.length === 3 && c.every(x => x[1] > 1000), JSON.stringify(c));
   const before = (await state()).n;
-  await p.click('[data-panel=redact]'); await p.waitForSelector('.redact-item'); await p.waitForTimeout(100); await shot('redact');
+  await p.click('[data-popup=redactmenu]'); await shot('redactmenu'); await p.click('#redactmenu [data-panel=redact]'); await p.waitForSelector('.redact-item'); await p.waitForTimeout(100); await shot('redact');
   await p.locator('.redact-item input').nth(1).uncheck(); await p.click('#side .btn.primary');
   s = await state(); check('redact selected only', s.n === before + 1 && s.types.at(-1) === 'solid', s.types.join());
   await p.click('[data-panel=ocr]'); await p.waitForSelector('.copytext'); await shot('ocr');
   await p.locator('#side .btn').first().click(); check('copy text', await p.evaluate(() => calls.some(x => x[0] === 'copy_text' && x[1].text.includes('홍길동\n전화'))));
-  await p.click('[data-popup=stylemenu]'); await shot('style');
-  await p.click('[data-popup=moremenu]'); await shot('more');
-  await p.click('#moremenu [data-tool=mosaic]'); check('more tool', await p.evaluate(() => tool === 'mosaic'));
+  await shot('style');
+  await p.click('[data-popup=moremenu]'); await shot('more'); await key('Escape');
+  await p.click('[data-popup=redactmenu]'); await p.click('#redactmenu [data-tool=mosaic]'); check('grouped tool', await p.evaluate(() => tool === 'mosaic' && document.querySelector('[data-popup=redactmenu]').classList.contains('on')));
+  await p.click('[data-popup=shapemenu]'); await shot('shapemenu'); await p.click('#shapemenu [data-tool=ellipse]'); check('shape group', await p.evaluate(() => tool === 'ellipse'));
   await p.click('[data-popup=capmenu]'); await p.click('#delay'); await shot('capmenu'); await p.click('#capmenu [data-cap=window]');
   check('window capture with delay', await p.evaluate(() => calls.some(x => x[0] === 'start_capture' && x[1].mode === 'window' && x[1].delay === 3)));
   await p.click('[data-act=settings]'); await p.click('[data-theme-set=dark]'); await p.click('[data-lang=en]'); await shot('settings');
   await key('Escape'); await shot('editor-dark-en');
   await p.click('[data-act=help]'); await shot('help'); await key('Escape');
   await p.setViewportSize({ width: 760, height: 480 }); await p.waitForTimeout(150); await shot('small');
-  const dim = await p.evaluate(() => [document.querySelector('#bar').offsetHeight, document.querySelector('#top').scrollWidth]);
-  check('small window: one row', dim[0] < 56 && dim[1] <= 760, dim.join());
+  const dim = await p.evaluate(() => [document.querySelector('#bar').offsetHeight, document.querySelector('#top').scrollWidth, document.querySelector('#bar').scrollWidth, document.querySelector('#optrow').scrollWidth]);
+  check('small window: nothing clipped', dim[0] < 56 && dim.slice(1).every(w => w <= 760), dim.join());
   await capture('region'); await key('r'); await p.waitForTimeout(250); check('R last region', (await state()).size[0] === 960);
   await capture('window'); await p.mouse.move(250, 120); await shot('window-pick'); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(250);
   s = await state(); check('window pick', s.size[0] === 800 && s.size[1] === 500, JSON.stringify(s.size));
@@ -163,9 +164,9 @@ const check = (name, ok, extra = '') => { if (!ok) failed++; console.log(ok ? 'P
     const out = document.createElement('canvas'); Draw.render(out, b, [{ type: 'highlight', points: [[5, 20], [35, 20]], color: '#ffcc00', width: 4 }]); const g = out.getContext('2d'); return [[...g.getImageData(20, 20, 1, 1).data], [...g.getImageData(10, 20, 1, 1).data], [...g.getImageData(2, 20, 1, 1).data]]; });
   check('highlighter keeps text dark with flat ends', hl[0][0] < 30 && hl[1][2] < 60 && hl[2][2] === 255, JSON.stringify(hl));
   // 사용자 색
-  await p.click('[data-popup=stylemenu]'); await p.evaluate(() => { const i = document.querySelector('#addcolor'); i.value = '#8844cc'; i.dispatchEvent(new Event('change')); });
+  await p.evaluate(() => { const i = document.querySelector('#addcolor'); i.value = '#8844cc'; i.dispatchEvent(new Event('change')); });
   check('custom color added', await p.evaluate(() => color === '#8844cc' && !!document.querySelector('[data-color="#8844cc"]'))); await shot('colors');
-  await p.locator('.custom').hover(); await p.click('.delcolor'); check('custom color removed', await p.evaluate(() => !document.querySelector('[data-color="#8844cc"]')));
+  await p.click('[data-popup=savedmenu]'); await p.locator('.custom').hover(); await p.click('.delcolor'); check('custom color removed', await p.evaluate(() => !document.querySelector('[data-color="#8844cc"]')));
   await key('Escape');
   // 단축키 바꾸기
   await p.click('[data-act=help]'); await p.click('[data-key="tool.arrow"]'); await key('Q'); await p.click('[data-key="global.region"]'); await key('Control+Alt+A'); await p.waitForTimeout(100); await shot('keys');
@@ -194,6 +195,7 @@ const check = (name, ok, extra = '') => { if (!ok) failed++; console.log(ok ? 'P
   await p.fill('#fontsize', '10'); await p.locator('#fontsize').press('Enter'); await p.click('[data-flag=bold]'); await p.click('[data-flag=strike]');
   tx = await p.evaluate(() => shapes.at(-1)); check('restyle selected text', tx.size === 10 && !tx.bold && tx.strike, JSON.stringify(tx));
   await p.fill('#fontsize', '64'); await p.locator('#fontsize').press('Enter'); await shot('textstyle');
+  const fit = await p.evaluate(() => [document.querySelector('#optrow').scrollWidth, innerWidth]); check('text options fit', fit[0] <= fit[1], fit.join());
 
   // 글 상자 삭제: 쓰자마자, 빈 곳을 누른 뒤 다시 골라서, 두 번 눌러 고친 뒤
   await capture('full'); await p.waitForTimeout(250);

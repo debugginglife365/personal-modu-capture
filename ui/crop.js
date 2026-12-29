@@ -6,6 +6,7 @@ function startCrop() {
   cropBox = tool === 'crop' && cropMode === 'edges' && base ? { x1: 0, y1: 0, x2: base.width, y2: base.height } : null;
   cropDrag = null;
   $('#cropbar').hidden = !cropBox;
+  $('#commonopts').hidden = !!cropBox;
 }
 
 // 화면에서 10px 거리를 그림 좌표로

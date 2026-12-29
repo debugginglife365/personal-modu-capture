@@ -9,50 +9,46 @@
 </head>
 <body>
 <header id="top">
-  <span class="brand" data-i="brand"></span>
-  <div class="popup-wrap">
-    <button class="btn" data-popup="capmenu" data-i="newcap"></button>
-    <div class="popup menu" id="capmenu" hidden>
-      <b data-i="newcap"></b>
-      <button data-cap="region" data-i="region"></button>
-      <button data-cap="window" data-i="window"></button>
-      <button data-cap="full" data-i="full"></button>
-      <button data-cap="scroll" data-i="scroll"></button>
-      <button data-act="delay" id="delay"></button>
+  <div class="topgroup">
+    <div class="popup-wrap">
+      <button class="btn" data-popup="capmenu" data-i="newcap"></button>
+      <div class="popup menu" id="capmenu" hidden>
+        <b data-i="newcaphint"></b>
+        <button data-cap="region" data-i="region"></button>
+        <button data-cap="window" data-i="window"></button>
+        <button data-cap="full" data-i="full"></button>
+        <button data-cap="scroll" data-i="scroll"></button>
+        <button data-act="delay" id="delay"></button>
+      </div>
     </div>
+    <div class="popup-wrap edit">
+      <button class="btn" data-popup="addmenu" data-i="addto"></button>
+      <div class="popup menu" id="addmenu" hidden>
+        <b data-i="addhint"></b>
+        <button data-act="addregion" data-i="addregion"></button>
+        <button data-act="addhistory" data-i="addhistory"></button>
+        <button data-act="addfile" data-i="addfile"></button>
+        <button data-act="blank" data-i="blank"></button>
+        <b data-i="pastehint"></b>
+      </div>
+    </div>
+    <input id="addfile" type="file" accept="image/png,image/jpeg,image/bmp,image/gif,image/webp" multiple hidden>
   </div>
   <span class="spacer"></span>
   <button class="btn primary" data-act="install" id="update" hidden></button>
-  <button class="btn edit" data-act="saveas" data-i="saveas"></button>
-  <button class="btn" data-act="history" data-i="history"></button>
-  <button class="icon" data-act="settings" data-icon="settings" data-tipkey="settings"></button>
-  <button class="icon" data-act="help" data-icon="help" data-tipkey="keys"></button>
-  <button class="btn edit" data-act="save" data-i="save"></button>
-  <button class="btn primary edit" data-act="copy" data-i="copy"></button>
+  <div class="topgroup edit">
+    <button class="btn" data-act="saveas" data-i="saveas"></button>
+    <button class="btn" data-act="save" data-i="save"></button>
+    <button class="btn primary" data-act="copy" data-i="copy"></button>
+  </div>
+  <div class="topgroup appmenu">
+    <button class="icon" data-act="history" data-icon="history" data-tipkey="history"></button>
+    <button class="icon" data-act="settings" data-icon="settings" data-tipkey="settings"></button>
+    <button class="icon" data-act="help" data-icon="help" data-tipkey="keys"></button>
+  </div>
 </header>
 <div id="bar" class="edit">
-  <div class="popup-wrap">
-    <button class="btn" data-popup="addmenu" data-i="addto"></button>
-    <div class="popup menu" id="addmenu" hidden>
-      <button data-act="addregion" data-i="addregion"></button>
-      <button data-act="addhistory" data-i="addhistory"></button>
-      <button data-act="addfile" data-i="addfile"></button>
-      <button data-act="blank" data-i="blank"></button>
-      <b data-i="pastehint"></b>
-    </div>
-  </div>
-  <input id="addfile" type="file" accept="image/png,image/jpeg,image/bmp,image/gif,image/webp" multiple hidden>
   <div id="tools"></div>
-  <div class="popup-wrap">
-    <button class="stylebtn" data-popup="stylemenu"><span id="current"></span><span data-i="size"></span></button>
-    <div class="popup palette" id="stylemenu" hidden>
-      <b data-i="color"></b>
-      <div id="colors"></div>
-      <b data-i="sticker"></b>
-      <div id="stickers"></div>
-      <label class="widthrow"><span data-i="size"></span><input id="size" type="range" min="1" max="12" value="4"><output id="sizeout"></output></label>
-    </div>
-  </div>
   <div class="popup-wrap">
     <button class="icon" data-popup="moremenu" data-icon="more" data-tipkey="more"></button>
     <div class="popup menu" id="moremenu" hidden></div>
@@ -74,15 +70,23 @@
   <p id="histoff"></p>
 </section>
 <div id="optrow" class="edit">
+<div id="commonopts">
+  <div id="colors"></div>
+  <div class="popup-wrap" id="savedwrap" hidden>
+    <button class="icon" data-popup="savedmenu" data-icon="down" data-tipkey="savedcolors"></button>
+    <div class="popup palette" id="savedmenu" hidden><b data-i="savedcolors"></b><div id="saved"></div></div>
+  </div>
+  <label class="widthrow"><span data-i="size"></span><input id="size" type="range" min="1" max="12" value="4"><output id="sizeout"></output></label>
+</div>
 <div id="textbar" class="optbar" hidden>
   <span data-i="fontsize"></span>
   <input id="fontsize" type="number" min="6" max="400">
-  <div class="popup-wrap"><button class="btn" data-popup="sizemenu">▾</button><div class="popup menu" id="sizemenu" hidden><div id="sizelist"></div></div></div>
-  <button class="icon" data-flag="bold" data-tipkey="bold"><b>B</b></button>
-  <button class="icon" data-flag="italic" data-tipkey="italic"><i>I</i></button>
-  <button class="icon" data-flag="underline" data-tipkey="underline"><u>U</u></button>
-  <button class="icon" data-flag="strike" data-tipkey="strikeline"><s>S</s></button>
-  <button class="btn" id="deltext" data-i="deltext"></button>
+  <div class="popup-wrap"><button class="icon" data-popup="sizemenu" data-icon="down" data-tipkey="fontsize"></button><div class="popup menu" id="sizemenu" hidden><div id="sizelist"></div></div></div>
+  <button class="icon" data-flag="bold" data-tipkey="bold" data-icon="bold"></button>
+  <button class="icon" data-flag="italic" data-tipkey="italic" data-icon="italic"></button>
+  <button class="icon" data-flag="underline" data-tipkey="underline" data-icon="underline"></button>
+  <button class="icon" data-flag="strike" data-tipkey="strikeline" data-icon="strike"></button>
+  <button class="icon" id="deltext" data-icon="trash" data-tipkey="deltext"></button>
 </div>
 <div id="imagebar" class="optbar" hidden>
   <span data-i="imagetip"></span>
