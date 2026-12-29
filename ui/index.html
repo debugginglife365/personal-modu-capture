@@ -43,6 +43,7 @@
   </div>
   <div class="topgroup appmenu">
     <button class="icon" data-act="history" data-icon="history" data-tipkey="history"></button>
+    <button class="icon" id="themebtn" data-act="theme"></button>
     <button class="icon" data-act="settings" data-icon="settings" data-tipkey="settings"></button>
     <button class="icon" data-act="help" data-icon="help" data-tipkey="keys"></button>
   </div>
@@ -122,8 +123,8 @@
 </div>
 <footer id="foot"><span id="dims"></span><span id="delaynote"></span></footer>
 <canvas id="overlay" hidden></canvas>
-<div id="toast" role="status" hidden></div>
-<div id="tip" hidden></div>
+<div id="toast" role="status" popover="manual"></div>
+<div id="tip" popover="manual"></div>
 <dialog id="imagetools">
   <h2 data-i="imagetools"></h2>
   <div class="setting"><b data-i="bright"></b><input id="bright" type="range" min="50" max="150" value="100"></div>
@@ -143,6 +144,11 @@
   <p data-i="keyhelp"></p>
   <table id="keylist"></table>
   <form method="dialog"><button class="btn" type="button" data-act="resetkeys" data-i="resetkeys"></button> <button class="btn" data-i="close"></button></form>
+</dialog>
+<dialog id="clearask" role="alertdialog" aria-labelledby="cleartitle">
+  <h2 id="cleartitle" data-i="clearask"></h2>
+  <p id="cleartext"></p>
+  <form method="dialog"><button class="btn" data-i="cancel" autofocus></button> <button class="btn danger" type="button" data-act="histclearok" data-i="clearall"></button></form>
 </dialog>
 <dialog id="settings">
   <h2 data-i="settings"></h2>

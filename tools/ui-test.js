@@ -31,6 +31,7 @@ const check = (name, ok, extra = '') => { if (!ok) failed++; console.log(ok ? 'P
         if (cmd === 'history_put') { const o = arguments[2].headers; (h[o.id] ||= {})[o.part] = arg; return; }
         if (cmd === 'history_list') return Object.keys(h).filter(k => !h[k].gone).sort().reverse().map(id => ({ id }));
         if (cmd === 'history_get') return h[arg.id][arg.part];
+        if (cmd === 'history_prune') { if (arg.days === 0) Object.values(h).forEach(v => v.gone = true); return; }
         if (cmd === 'history_delete') { arg.ids.forEach(i => h[i].gone = true); return; }
         if (cmd === 'history_restore') { arg.ids.forEach(i => delete h[i].gone); return; }
         if (cmd === 'app_version') return '0.2.0';
@@ -248,6 +249,23 @@ const check = (name, ok, extra = '') => { if (!ok) failed++; console.log(ok ? 'P
   check('name rule', await p.evaluate(() => calls.some(x => x[0] === 'set_name_rule' && x[1].rule === '{date}_{time}')));
   await capture('region'); await key('Escape'); await p.waitForTimeout(100);
   check('esc cancels', await p.evaluate(() => overlay.hidden && calls.some(x => x[0] === 'leave_overlay' && x[1].hide)));
+  // 전부 지우기는 빨간 확인창을 거치고, 알림은 대화상자 위에 보인다. 테마 버튼은 설정과 따로 있다
+  await p.setViewportSize({ width: 1100, height: 740 });
+  const theme = () => p.evaluate(() => document.documentElement.dataset.theme);
+  const stored = () => p.evaluate(async () => (await __TAURI__.core.invoke('history_list')).length);
+  const toastOnTop = () => p.evaluate(() => { const e = document.querySelector('#toast'); const r = e.getBoundingClientRect(); return e.matches(':popover-open') && r.width > 0; });
+  for (const want of ['light', 'dark']) {
+    if (await theme() !== want) await p.click('#themebtn');
+    check(`theme button ${want}`, await theme() === want);
+    await shot(`top-${want}`);
+    await p.click('[data-act=settings]'); await p.click('[data-act=histclear]'); await p.waitForSelector('#clearask[open]'); await shot(`clearask-${want}`);
+    const n = await stored(); await p.click('#clearask form .btn:not(.danger)'); check(`cancel keeps captures ${want}`, await stored() === n && n > 0, String(n));
+    await key('Escape');
+  }
+  await p.click('[data-act=settings]'); await p.click('[data-act=histclear]'); await p.click('[data-act=histclearok]'); await p.waitForSelector('#toast:popover-open'); await shot('cleared-toast');
+  check('clear all after confirm', await p.evaluate(() => calls.some(x => x[0] === 'history_prune' && x[1].days === 0)));
+  check('toast above dialog', await toastOnTop() && await p.locator('dialog#settings[open]').count() === 1);
+  await key('Escape');
   check('no page errors', !errors.length, JSON.stringify(errors));
   console.log(failed ? `${failed} FAILED` : 'ALL PASS');
   await b.close(); srv.close();
