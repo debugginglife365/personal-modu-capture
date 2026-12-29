@@ -36,6 +36,8 @@
     <div class="popup palette" id="stylemenu" hidden>
       <b data-i="color"></b>
       <div id="colors"></div>
+      <b data-i="sticker"></b>
+      <div id="stickers"></div>
       <label class="widthrow"><span data-i="size"></span><input id="size" type="range" min="1" max="12" value="4"><output id="sizeout"></output></label>
     </div>
   </div>
@@ -80,6 +82,21 @@
 <canvas id="overlay" hidden></canvas>
 <div id="toast" role="status" hidden></div>
 <div id="tip" hidden></div>
+<dialog id="imagetools">
+  <h2 data-i="imagetools"></h2>
+  <div class="setting"><b data-i="bright"></b><input id="bright" type="range" min="50" max="150" value="100"></div>
+  <div class="setting"><b data-i="contrast"></b><input id="contrast" type="range" min="50" max="200" value="100"></div>
+  <div class="setting"><span></span><button class="btn primary" id="applyadjust" data-i="apply_"></button></div>
+  <div class="setting"><b data-i="padding"></b><input id="pad" type="range" min="16" max="160" value="64"></div>
+  <div class="setting"><b data-i="background"></b><div id="bglist"></div></div>
+  <form method="dialog"><button class="btn" data-i="close"></button></form>
+</dialog>
+<dialog id="combine">
+  <h2 data-i="combine"></h2>
+  <label class="setting"><b data-i="below"></b><input id="combinedown" type="checkbox" checked></label>
+  <div id="combinelist"></div>
+  <form method="dialog"><button class="btn" data-i="close"></button></form>
+</dialog>
 <dialog id="help">
   <h2 data-i="keys"></h2>
   <table id="keylist"></table>
@@ -102,5 +119,6 @@
 <script src="draw.js"></script>
 <script src="app.js"></script>
 <script src="history.js"></script>
+<script src="extras.js"></script>
 </body>
 </html>

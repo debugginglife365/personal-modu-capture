@@ -8,6 +8,7 @@
       return box({ x1: Math.min(...xs), y1: Math.min(...ys), x2: Math.max(...xs), y2: Math.max(...ys) });
     }
     if (s.type === 'text') return { x: s.x1, y: s.y1, w: s.w || s.text.length * s.width * 4, h: s.width * 8 };
+    if (s.type === 'sticker') return { x: s.x1 - s.width * 7, y: s.y1 - s.width * 7, w: s.width * 14, h: s.width * 14 };
     if (s.type === 'number') return { x: s.x1 - s.width * 5, y: s.y1 - s.width * 5, w: s.width * 10, h: s.width * 10 };
     return box(s);
   }
@@ -53,6 +54,25 @@
     }
   }
 
+  // 영역 안으로만 그린다
+  function clipped(ctx, b, draw) {
+    ctx.save(); ctx.beginPath(); ctx.rect(b.x, b.y, b.w, b.h); ctx.clip(); draw(); ctx.restore();
+  }
+
+  // 지우기: 영역 바로 바깥 둘레의 평균색으로 덮는다
+  function erase(ctx, base, s) {
+    const b = box(s), bc = base.getContext('2d');
+    const x = Math.max(0, Math.floor(b.x) - 2), y = Math.max(0, Math.floor(b.y) - 2);
+    const w = Math.min(base.width - x, Math.ceil(b.w) + 4), h = Math.min(base.height - y, Math.ceil(b.h) + 4);
+    if (w < 3 || h < 3) return;
+    let r = 0, g = 0, bl = 0, n = 0;
+    for (const d of [bc.getImageData(x, y, w, 1).data, bc.getImageData(x, y + h - 1, w, 1).data, bc.getImageData(x, y, 1, h).data, bc.getImageData(x + w - 1, y, 1, h).data]) {
+      for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; bl += d[i + 2]; n++; }
+    }
+    ctx.fillStyle = `rgb(${Math.round(r / n)},${Math.round(g / n)},${Math.round(bl / n)})`;
+    ctx.fillRect(b.x, b.y, b.w, b.h);
+  }
+
   function shape(ctx, base, s) {
     ctx.save();
     ctx.strokeStyle = ctx.fillStyle = s.color;
@@ -83,6 +103,40 @@
         ctx.stroke(); break;
       case 'mosaic': mosaic(ctx, base, s); break;
       case 'solid': ctx.fillStyle = '#000'; ctx.fillRect(b.x, b.y, b.w, b.h); break;
+      case 'blur': clipped(ctx, b, () => { ctx.filter = `blur(${Math.max(6, s.width * 2)}px)`; ctx.drawImage(base, 0, 0); }); break;
+      case 'erase': erase(ctx, base, s); break;
+      case 'invert': ctx.globalCompositeOperation = 'difference'; ctx.fillStyle = '#ffffff'; ctx.fillRect(b.x, b.y, b.w, b.h); break;
+      case 'spotlight':
+        ctx.fillStyle = 'rgba(0,0,0,.55)';
+        ctx.rect(0, 0, base.width, base.height); ctx.rect(b.x, b.y, b.w, b.h); ctx.fill('evenodd');
+        break;
+      case 'magnify': {
+        // 끈 영역의 가운데를 2배로 키워 원 안에 보여 준다
+        const cx = b.x + b.w / 2, cy = b.y + b.h / 2, r = Math.min(b.w, b.h) / 2;
+        if (r < 2) break;
+        ctx.save(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.clip();
+        ctx.drawImage(base, cx - r / 2, cy - r / 2, r, r, cx - r, cy - r, r * 2, r * 2);
+        ctx.restore();
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+        break;
+      }
+      case 'ruler': {
+        const len = Math.round(Math.hypot(s.x2 - s.x1, s.y2 - s.y1)), a = Math.atan2(s.y2 - s.y1, s.x2 - s.x1) + Math.PI / 2;
+        const tx = Math.cos(a) * s.width * 2, ty = Math.sin(a) * s.width * 2;
+        ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2);
+        for (const [x, y] of [[s.x1, s.y1], [s.x2, s.y2]]) { ctx.moveTo(x - tx, y - ty); ctx.lineTo(x + tx, y + ty); }
+        ctx.stroke();
+        const label = `${len.toLocaleString()} px`, mx = (s.x1 + s.x2) / 2, my = (s.y1 + s.y2) / 2, size = Math.max(12, s.width * 4);
+        ctx.font = `600 ${size}px Pretendard, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillRect(mx - ctx.measureText(label).width / 2 - 4, my - size, ctx.measureText(label).width + 8, size * 1.5);
+        ctx.fillStyle = s.color === '#ffffff' || s.color === '#ffcc00' ? '#000000' : '#ffffff';
+        ctx.fillText(label, mx, my - size * 0.25);
+        break;
+      }
+      case 'sticker':
+        ctx.font = `${s.width * 12}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(s.text, s.x1, s.y1);
+        break;
       case 'text':
         ctx.font = `600 ${s.width * 7}px Pretendard, sans-serif`;
         ctx.textBaseline = 'top';
@@ -104,7 +158,7 @@
     const ctx = canvas.getContext('2d');
     if (canvas.width !== base.width || canvas.height !== base.height) { canvas.width = base.width; canvas.height = base.height; }
     ctx.drawImage(base, 0, 0);
-    const masks = s => s.type === 'mosaic' || s.type === 'solid';
+    const masks = s => ['mosaic', 'solid', 'blur', 'erase'].includes(s.type);
     shapes.filter(masks).forEach(s => shape(ctx, base, s));
     shapes.filter(s => !masks(s)).forEach(s => shape(ctx, base, s));
   }

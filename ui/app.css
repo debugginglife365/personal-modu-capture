@@ -86,3 +86,13 @@ body.in-history #work,body.in-history #bar,body.in-history #foot{display:none}
 #histempty{text-align:center;margin:auto}
 #histempty h1{font-size:18px}
 #histoff{color:var(--ad-sub);font-size:12px;padding:0 16px;margin-top:auto}
+#moremenu{max-height:calc(100vh - 130px);overflow:auto}
+#stickers{display:flex;gap:2px;max-width:230px;flex-wrap:wrap}
+.stickerbtn{width:28px;height:28px;border-radius:8px;font-size:18px}
+.stickerbtn:hover{background:var(--ad-fill)}
+#bglist,#colors{flex-wrap:wrap}
+#bglist{display:flex;gap:8px}
+dialog{max-height:92vh}
+#combinelist{display:grid;grid-template-columns:repeat(3,140px);gap:8px;max-height:50vh;overflow:auto;padding:8px 0}
+.pick{height:90px;background:var(--ad-fill);border-radius:10px;padding:4px;display:grid;place-items:center}
+.pick img{max-width:130px;max-height:80px}

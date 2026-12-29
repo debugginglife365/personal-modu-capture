@@ -111,13 +111,35 @@ const check = (name, ok, extra = '') => { if (!ok) failed++; console.log(ok ? 'P
   await capture('region'); await key('r'); await p.waitForTimeout(250); check('R last region', (await state()).size[0] === 960);
   await capture('window'); await p.mouse.move(250, 120); await shot('window-pick'); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(250);
   s = await state(); check('window pick', s.size[0] === 800 && s.size[1] === 500, JSON.stringify(s.size));
+  // 편집 도구를 하나씩 끌어 그려 보고, 그림이 실제로 바뀌는지 본다
+  await capture('full'); await p.waitForTimeout(200);
+  const px = () => p.evaluate(() => { paint(); const c = document.createElement('canvas'); Draw.render(c, base, shapes); return c.toDataURL(); });
+  const bb = await p.locator('#canvas').boundingBox();
+  const changed = [];
+  for (const [k, name] of [['u', 'blur'], ['e', 'erase'], ['s', 'spotlight'], ['i', 'invert'], ['g', 'magnify'], ['d', 'ruler']]) {
+    const before = await px();
+    await key(k); await drag([bb.x + 40, bb.y + 40], [bb.x + 260, bb.y + 200]);
+    if (await px() === before || (await state()).types.at(-1) !== name) changed.push(name);
+    if (name === 'magnify') await shot('tools');
+    await key('Control+z');
+  }
+  check('edit tools change the image', !changed.length, changed.join());
+  await key('k'); await p.mouse.click(bb.x + 5, bb.y + 5); await p.waitForTimeout(100);
+  check('color picker', await p.evaluate(() => color === '#ffffff' && calls.some(x => x[0] === 'copy_text' && x[1].text === '#ffffff')));
+  await key('j'); await p.mouse.click(bb.x + 100, bb.y + 100); check('sticker', (await state()).types.at(-1) === 'sticker');
+  await p.click('[data-popup=moremenu]'); await p.click('#moremenu [data-act=imagetools]'); await shot('imagetools');
+  await p.locator('#bglist .swatch').nth(3).click(); s = await state(); check('background', s.size[0] === 1728 && s.n === 0, JSON.stringify(s));
+  await shot('background');
+  await p.click('[data-popup=moremenu]'); await p.click('#moremenu [data-act=combine]'); await p.waitForSelector('.pick img[src]'); await p.locator('.pick').first().click(); await p.waitForTimeout(300);
+  s = await state(); check('combine', s.size[1] > 1028, JSON.stringify(s.size));
+  await key('Control+z'); check('undo combine', (await state()).size[1] === 1028);
   await key('a'); const bx = await p.locator('#canvas').boundingBox();
   await drag([bx.x + 40, bx.y + 40], [bx.x + 200, bx.y + 120]);
   await p.click('[data-act=history]'); await p.waitForSelector('.tile img[src]'); await shot('history');
   const items = () => p.locator('.tile').count();
   const total = await items(); check('history keeps captures', total >= 3, String(total));
   await p.locator('.tile').first().click(); await p.waitForTimeout(300);
-  s = await state(); check('reopen keeps annotation', s.n === 1 && s.types[0] === 'arrow' && s.size[0] === 800, JSON.stringify(s));
+  s = await state(); check('reopen keeps annotation', s.n === 1 && s.types[0] === 'arrow' && s.size[0] === 1728, JSON.stringify(s));
   await p.click('[data-act=history]'); await p.waitForSelector('.tile');
   await p.locator('.tile-check input').nth(0).click(); await p.locator('.tile').nth(2).click({ modifiers: ['Shift'] });
   check('shift range', (await p.locator('.tile.on').count()) === 3);
