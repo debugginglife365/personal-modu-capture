@@ -2,6 +2,8 @@
 
 mod folders;
 mod history;
+#[cfg(target_os = "macos")]
+mod mac;
 mod netproxy;
 mod pin;
 
@@ -84,13 +86,28 @@ fn capture_inner(app: &AppHandle, mode: &str, delay: u64) -> R<()> {
         std::thread::sleep(Duration::from_millis(300));
     }
     std::thread::sleep(Duration::from_secs(delay));
+    #[cfg(target_os = "macos")]
+    if mode != "scroll" {
+        return capture_native(app, mode);
+    }
+    #[cfg(target_os = "macos")]
+    mac::ensure_permission()?;
     let (img, origin) = grab(app)?;
     *app.state::<Shot>().origin.lock().unwrap() = (origin.x, origin.y);
     *app.state::<Shot>().windows.lock().unwrap() = list_windows(origin);
     *app.state::<Shot>().png.lock().unwrap() = encode_png(&img)?;
     if mode != "full" {
-        win.set_position(origin).map_err(s)?;
-        win.set_fullscreen(true).map_err(s)?;
+        // Mac의 좌표는 논리 좌표이고, 일반 전체 화면은 새 Space로 넘어가서 쓰지 않는다
+        #[cfg(target_os = "macos")]
+        {
+            win.set_position(tauri::LogicalPosition::new(origin.x, origin.y)).map_err(s)?;
+            win.set_simple_fullscreen(true).map_err(s)?;
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            win.set_position(origin).map_err(s)?;
+            win.set_fullscreen(true).map_err(s)?;
+        }
     } else {
         win.set_fullscreen(false).map_err(s)?;
     }
@@ -98,16 +115,51 @@ fn capture_inner(app: &AppHandle, mode: &str, delay: u64) -> R<()> {
     app.emit("captured", mode).map_err(s)
 }
 
-/// 커서가 있는 모니터의 그림과 왼쪽 위 좌표.
+#[cfg(target_os = "macos")]
+fn capture_native(app: &AppHandle, mode: &str) -> R<()> {
+    mac::ensure_permission()?;
+    let img = match mode {
+        "window" => mac::shoot(&["-i", "-W", "-o"])?,
+        "full" => {
+            let (monitor, _) = monitor_at_cursor(app)?;
+            let rect = format!(
+                "-R{},{},{},{}",
+                monitor.x().map_err(s)?,
+                monitor.y().map_err(s)?,
+                monitor.width().map_err(s)?,
+                monitor.height().map_err(s)?
+            );
+            mac::shoot(&[&rect])?
+        }
+        _ => mac::shoot(&["-i"])?,
+    };
+    let Some(img) = img else { return Ok(()) };
+    *app.state::<Shot>().png.lock().unwrap() = encode_png(&img)?;
+    app.emit("captured", "full").map_err(s)
+}
+
 #[cfg(not(target_os = "linux"))]
-fn grab(app: &AppHandle) -> R<(RgbaImage, PhysicalPosition<i32>)> {
+fn monitor_at_cursor(app: &AppHandle) -> R<(xcap::Monitor, PhysicalPosition<i32>)> {
     use xcap::Monitor;
     let cursor = app.cursor_position().map_err(s)?;
+    // xcap은 Mac에서 논리 좌표를 쓴다
+    #[cfg(target_os = "macos")]
+    let cursor = {
+        let scale = app.primary_monitor().map_err(s)?.map_or(1.0, |m| m.scale_factor());
+        PhysicalPosition::new(cursor.x / scale, cursor.y / scale)
+    };
     let monitor = match Monitor::from_point(cursor.x as i32, cursor.y as i32) {
         Ok(m) => m,
         Err(_) => Monitor::all().map_err(s)?.into_iter().next().ok_or("no monitor")?,
     };
     let origin = PhysicalPosition::new(monitor.x().map_err(s)?, monitor.y().map_err(s)?);
+    Ok((monitor, origin))
+}
+
+/// 커서가 있는 모니터의 그림과 왼쪽 위 좌표.
+#[cfg(not(target_os = "linux"))]
+fn grab(app: &AppHandle) -> R<(RgbaImage, PhysicalPosition<i32>)> {
+    let (monitor, origin) = monitor_at_cursor(app)?;
     Ok((monitor.capture_image().map_err(s)?, origin))
 }
 
@@ -160,7 +212,12 @@ fn scroll_stitch(app: &AppHandle, x: u32, y: u32, w: u32, h: u32) -> R<RgbaImage
     use enigo::{Axis, Coordinate, Enigo, Mouse, Settings};
     use xcap::Monitor;
     let origin = *app.state::<Shot>().origin.lock().unwrap();
-    let (cx, cy) = (origin.0 + (x + w / 2) as i32, origin.1 + (y + h / 2) as i32);
+    // 선택 좌표는 픽셀, Mac의 화면·마우스 좌표는 논리 좌표
+    #[cfg(target_os = "macos")]
+    let scale = app.get_webview_window("main").ok_or("no window")?.scale_factor().map_err(s)?;
+    #[cfg(not(target_os = "macos"))]
+    let scale = 1.0;
+    let (cx, cy) = (origin.0 + ((x + w / 2) as f64 / scale) as i32, origin.1 + ((y + h / 2) as f64 / scale) as i32);
     let monitor = Monitor::from_point(cx, cy).map_err(s)?;
     let grab = || -> R<RgbaImage> {
         let img = monitor.capture_image().map_err(s)?;
@@ -242,6 +299,9 @@ fn get_hotkeys(app: AppHandle) -> Hotkeys {
 }
 
 fn register(app: &AppHandle, action: &'static str, combo: &str) -> R<()> {
+    // 화면은 Ctrl로 저장한다. Mac에서는 ⌘ 키로 등록한다
+    #[cfg(target_os = "macos")]
+    let combo = &combo.replace("Ctrl", "Cmd");
     let shortcut: Shortcut = combo.parse().map_err(s)?;
     app.global_shortcut().register(shortcut).map_err(s)?;
     app.state::<Shot>().shortcuts.lock().unwrap().push((shortcut, action));
@@ -278,6 +338,9 @@ fn set_hotkey(app: AppHandle, action: String, combo: String) -> R<()> {
 fn leave_overlay(app: AppHandle, hide: bool) -> R<()> {
     let win = app.get_webview_window("main").ok_or("no window")?;
     // 전체 화면을 푸는 동작이 숨긴 창을 다시 띄우므로, 먼저 풀고 숨긴다
+    #[cfg(target_os = "macos")]
+    win.set_simple_fullscreen(false).map_err(s)?;
+    #[cfg(not(target_os = "macos"))]
     win.set_fullscreen(false).map_err(s)?;
     // 숨길 때도 자리를 잡아 둔다. 다시 띄울 때 작업 표시줄에 가리지 않는다
     fit_to_work_area(&win).map_err(s)?;
@@ -432,6 +495,9 @@ async fn find_update(app: &AppHandle) -> R<Option<tauri_plugin_updater::Update>>
 /// 새 버전이 있으면 그 번호.
 #[tauri::command]
 async fn update_check(app: AppHandle) -> R<Option<String>> {
+    if cfg!(target_os = "macos") {
+        return Err("Mac 시험판에는 아직 자동 업데이트가 없습니다".into());
+    }
     Ok(find_update(&app).await?.map(|u| u.version))
 }
 
@@ -611,6 +677,13 @@ fn main() {
                 let _ = window.hide();
             }
         })
-        .run(tauri::generate_context!())
-        .expect("run");
+        .build(tauri::generate_context!())
+        .expect("build")
+        .run(|_app, _event| {
+            // Dock 아이콘을 누르면 창을 다시 연다
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = _event {
+                show(_app);
+            }
+        });
 }

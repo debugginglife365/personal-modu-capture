@@ -79,3 +79,18 @@ async function resetKeys() {
   for (const g of GLOBALS) await assign(`global.${g}`, g === 'region' ? 'Ctrl+Shift+X' : '').catch(err => toast(t('failed')(err)));
   applyLang();
 }
+
+// Mac에서는 저장은 Ctrl로 두고 화면에만 ⌘로 보여 준다
+if (navigator.platform.startsWith('Mac')) {
+  const mac = s => s.replace(/Ctrl\+/g, '⌘');
+  const fix = n => {
+    if (n.nodeType === 3) { if (n.data.includes('Ctrl+')) n.data = mac(n.data); return; }
+    if (n.nodeType !== 1) return;
+    if (n.dataset?.tip?.includes('Ctrl+')) n.dataset.tip = mac(n.dataset.tip);
+    n.childNodes.forEach(fix);
+  };
+  new MutationObserver(list => list.forEach(m => {
+    if (m.type === 'childList') m.addedNodes.forEach(fix); else fix(m.target);
+  })).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['data-tip'] });
+  fix(document.body);
+}
