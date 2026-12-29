@@ -1,6 +1,6 @@
 //! Windows.Media.Ocr. 모델을 앱에 넣지 않고 Windows에 설치된 OCR 언어를 쓴다.
 
-use super::{fit, unscale, OcrEngine, OcrError, OcrOptions};
+use super::{fit, strips, unscale, OcrEngine, OcrError, OcrOptions};
 use crate::types::{Rect, TextBox};
 use image::RgbImage;
 use windows::core::HSTRING;
@@ -84,9 +84,24 @@ impl OcrEngine for WindowsOcr {
     }
 
     fn recognize(&self, image: &RgbImage) -> Result<Vec<TextBox>, OcrError> {
-        let (img, k) = fit(image, self.scale, self.max_side)?;
-        let mut boxes = self.run(&img).map_err(fail)?;
-        unscale(&mut boxes, k);
-        Ok(boxes)
+        // 긴 그림을 통째로 넘기면 엔진 한도에 맞춰 다시 줄어드므로 세로로 나눠 읽는다
+        let (w, h) = image.dimensions();
+        let max_h = (self.max_side as f32 / self.scale.max(1.0)) as u32;
+        let mut out = Vec::new();
+        for (start, end, from, to) in strips(h, max_h, 80) {
+            let part = image::imageops::crop_imm(image, 0, start, w, end - start).to_image();
+            let (img, k) = fit(&part, self.scale, self.max_side)?;
+            let mut boxes = self.run(&img).map_err(fail)?;
+            unscale(&mut boxes, k);
+            for mut b in boxes {
+                b.rect.y += start as f32;
+                b.chars.iter_mut().for_each(|c| c.y += start as f32);
+                let mid = b.rect.y + b.rect.h / 2.0;
+                if mid >= from as f32 && mid < to as f32 {
+                    out.push(b);
+                }
+            }
+        }
+        Ok(out)
     }
 }

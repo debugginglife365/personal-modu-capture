@@ -44,7 +44,9 @@ pub struct OcrOptions {
 
 impl Default for OcrOptions {
     fn default() -> Self {
-        Self { languages: vec!["ko-KR".into(), "en-US".into()], scale: 1.0, paddle: None }
+        // Windows OCR은 화면의 작은 글자를 그대로 주면 잘 놓친다. 3배에서 누락률이 절반이 됐다(RESULTS.md)
+        let scale = if cfg!(windows) { 3.0 } else { 1.0 };
+        Self { languages: vec!["ko-KR".into(), "en-US".into()], scale, paddle: None }
     }
 }
 
@@ -133,6 +135,28 @@ pub fn open(options: &OcrOptions) -> Result<Box<dyn OcrEngine>, OcrError> {
     Err(OcrError::Unsupported(std::env::consts::OS.into()))
 }
 
+/// 세로로 긴 그림을 나눠 읽을 구간: (시작, 끝, 이 구간이 맡는 시작, 맡는 끝).
+/// 경계의 글자가 잘리지 않게 `overlap`만큼 겹치고, 상자는 가운데가 맡는 범위에 있는 것만 쓴다.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn strips(height: u32, max: u32, overlap: u32) -> Vec<(u32, u32, u32, u32)> {
+    if height <= max {
+        return vec![(0, height, 0, height)];
+    }
+    let max = max.max(overlap * 2 + 1);
+    let mut out = Vec::new();
+    let mut start = 0;
+    loop {
+        let end = (start + max).min(height);
+        let from = if start == 0 { 0 } else { start + overlap / 2 };
+        let to = if end == height { height } else { end - overlap / 2 };
+        out.push((start, end, from, to));
+        if end == height {
+            return out;
+        }
+        start = end - overlap;
+    }
+}
+
 /// 배율을 적용한 그림과 실제 배율. 긴 변이 `max_side`를 넘지 않게 한다.
 fn fit(image: &RgbImage, scale: f32, max_side: u32) -> Result<(Cow<'_, RgbImage>, f32), OcrError> {
     let (w, h) = image.dimensions();
@@ -172,6 +196,15 @@ mod tests {
         assert!(!OcrError::Engine("x".into()).is_language_missing());
         assert_eq!(e.install_command().is_some(), cfg!(windows));
         assert!(windows_install_command("ko").contains("Language.OCR~~~ko-KR~0.0.1.0"));
+    }
+
+    #[test]
+    fn strips_cover_every_line_once() {
+        assert_eq!(strips(500, 1000, 80), vec![(0, 500, 0, 500)]);
+        let s = strips(3461, 866, 80);
+        assert!(s.iter().all(|&(a, b, ..)| b - a <= 866));
+        assert_eq!((s[0].2, s.last().unwrap().3), (0, 3461));
+        assert!(s.windows(2).all(|w| w[0].3 == w[1].2), "맡는 범위는 빈틈없이 이어진다: {s:?}");
     }
 
     #[test]
