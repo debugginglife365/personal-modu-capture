@@ -2363,6 +2363,7 @@ dependencies = [
  "ashpd",
  "chrono",
  "enigo",
+ "futures-util",
  "image",
  "modu-redact",
  "modu-stitch",

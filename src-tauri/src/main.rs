@@ -5,6 +5,8 @@ mod history;
 mod netproxy;
 mod pdf;
 mod pin;
+#[cfg(target_os = "linux")]
+mod wayland_shortcut;
 
 use std::{
     borrow::Cow,
@@ -453,6 +455,10 @@ fn register(app: &AppHandle, action: &'static str, combo: &str) -> R<()> {
 /// combo가 비면 끈다. 등록에 실패하면 이전 키를 그대로 둔다.
 #[tauri::command]
 fn set_hotkey(app: AppHandle, action: String, combo: String) -> R<()> {
+    #[cfg(target_os = "linux")]
+    if wayland_shortcut::active() {
+        return Err("Wayland 단축키 변경은 아직 지원하지 않습니다".into());
+    }
     let action = ACTIONS.iter().copied().find(|a| *a == action).ok_or("모르는 동작")?;
     let mut keys = folders::hotkeys(&app);
     let old = app.state::<Shot>().shortcuts.lock().unwrap().iter().find(|(_, a)| *a == action).map(|(k, _)| *k);
@@ -806,13 +812,22 @@ fn main() {
         .setup(|app| {
             // 다른 프로그램이 이미 쓰는 키면 앱은 그대로 켜고 화면에 알린다
             let keys = folders::hotkeys(app.handle());
+            #[cfg(target_os = "linux")]
+            let use_portal = wayland_shortcut::active();
+            #[cfg(not(target_os = "linux"))]
+            let use_portal = false;
             for action in ACTIONS {
+                if use_portal { break; }
                 if let Some(combo) = keys.get(action).filter(|v| !v.is_empty()) {
                     let ok = register(app.handle(), action, combo).is_ok();
                     if action == "region" {
                         *app.state::<Shot>().hotkey_ok.lock().unwrap() = ok;
                     }
                 }
+            }
+            #[cfg(target_os = "linux")]
+            if use_portal {
+                wayland_shortcut::start(app.handle().clone());
             }
 
             let region = MenuItem::with_id(app, "region", "영역 캡처 / Region", true, None::<&str>)?;

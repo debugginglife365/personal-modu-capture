@@ -797,6 +797,7 @@ let screens = { full_all: false, pick_all: true };
 const paintScreens = () => document.querySelectorAll('[data-screen]').forEach(e => e.classList.toggle('on', screens[e.dataset.screen] === (e.dataset.all === '1')));
 invoke('screens').then(s => { if (s) screens = s; paintScreens(); });
 invoke('get_hotkeys').then(h => { globals = h.keys; hotkey = [h.keys.region || '', h.ok]; applyLang(); });
+window.__TAURI__.event.listen('hotkeys-changed', () => invoke('get_hotkeys').then(h => { globals = h.keys; hotkey = [h.keys.region || '', h.ok]; applyLang(); }));
 loadFolders();
 invoke('name_rule').then(v => $('#namerule').value = v);
 $('#namerule').addEventListener('change', e => invoke('set_name_rule', { rule: e.target.value }).catch(err => toast(t('failed')(err))));
