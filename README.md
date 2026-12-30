@@ -5,6 +5,8 @@ Windows, macOS, Ubuntu를 위한 오픈소스 화면 캡처·녹화 앱. 한국�
 **Windows:** [최신 릴리스](https://github.com/debugginglife365/personal-modu-capture/releases/latest) · **Mac(Apple Silicon):** [Mac 릴리스](https://github.com/debugginglife365/personal-modu-capture/releases?q=Mac&expanded=true) (Mac 코드는 [mac 브랜치](https://github.com/debugginglife365/personal-modu-capture/tree/mac))
 
 ## 지금 되는 것
+- 여러 모니터 캡처(어느 모니터에서든 선택, 전체 캡처에 모두 담기)
+- [모두의 PDF](https://github.com/debugginglife365/personal-modu-pdf)로 보내기(새 PDF, 열린 PDF에 추가)
 - 스크롤 캡처, 히스토리(자동 보관, 가리기 전 원본 포함), 핀 창, 저장 폴더·파일 이름 설정
 - 블러, 지우기, 강조, 반전, 돋보기, 자, 색 추출, 스티커, 보정, 배경 꾸미기, 합치기
 - 글 상자 이동·수정, 글자 크기·굵게·기울임·밑줄·취소선, 테두리 조절 자르기
