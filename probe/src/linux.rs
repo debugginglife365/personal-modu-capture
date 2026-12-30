@@ -34,7 +34,8 @@ fn info() -> R {
 }
 
 async fn capture() -> R {
-    let shot = Screenshot::request().interactive(false).send().await?.response()?;
+    // GNOME의 화면 캡처 포털에서 사용자가 캡처 대상을 선택할 수 있도록 한다.
+    let shot = Screenshot::request().interactive(true).send().await?.response()?;
     let uri = shot.uri().to_string();
     let path = uri.strip_prefix("file://").ok_or("파일 주소가 아님")?;
     // portal이 주는 경로의 %XX를 푼다
