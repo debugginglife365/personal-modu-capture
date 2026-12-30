@@ -98,6 +98,10 @@ fn capture(app: &AppHandle, mode: &'static str, delay: u64) {
 }
 
 fn capture_inner(app: &AppHandle, mode: &str, delay: u64) -> R<()> {
+    #[cfg(target_os = "linux")]
+    if mode == "scroll" {
+        return Err("Ubuntu 스크롤 캡처는 아직 만들지 않았습니다".into());
+    }
     let win = app.get_webview_window("main").ok_or("no window")?;
     if win.is_visible().map_err(s)? {
         win.hide().map_err(s)?;
@@ -113,6 +117,15 @@ fn capture_inner(app: &AppHandle, mode: &str, delay: u64) -> R<()> {
     *state.focus.lock().unwrap() = shot.focus;
     *state.windows.lock().unwrap() = list_windows(shot.origin);
     *state.png.lock().unwrap() = encode_png(&shot.image)?;
+    // Wayland에서는 시스템 캡처 창에서 이미 대상을 골랐다.
+    #[cfg(target_os = "linux")]
+    {
+        win.set_fullscreen(false).map_err(s)?;
+        app.emit("captured", "full").map_err(s)?;
+        return Ok(());
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
     if mode == "full" {
         win.set_fullscreen(false).map_err(s)?;
     } else if shot.spans {
@@ -130,6 +143,7 @@ fn capture_inner(app: &AppHandle, mode: &str, delay: u64) -> R<()> {
     }
     // 화면이 새 그림을 그린 뒤 show_ready를 부른다
     app.emit("captured", mode).map_err(s)
+    }
 }
 
 /// 전체 화면은 모니터 하나만 덮으므로, 여러 대는 테두리 없는 창을 그 크기로 편다.
@@ -214,7 +228,17 @@ fn list_windows(_: PhysicalPosition<i32>) -> Vec<WinRect> {
 
 #[cfg(target_os = "linux")]
 fn grab(_: &AppHandle, _: bool) -> R<Grab> {
-    Err("Ubuntu 캡처는 아직 만들지 않았습니다".into())
+    use ashpd::desktop::screenshot::Screenshot;
+    let runtime = tokio::runtime::Runtime::new().map_err(s)?;
+    let uri = runtime.block_on(async {
+        let request = Screenshot::request().interactive(true).send().await.map_err(s)?;
+        let response = request.response().map_err(s)?;
+        Ok::<_, String>(response.uri().to_string())
+    })?;
+    let path = tauri::Url::parse(&uri).map_err(s)?.to_file_path().map_err(|_| "캡처 파일 주소가 올바르지 않습니다".to_string())?;
+    let image = image::open(path).map_err(s)?.to_rgba8();
+    let focus = [0, 0, image.width() as i32, image.height() as i32];
+    Ok(Grab { image, origin: PhysicalPosition::new(0, 0), focus, spans: false })
 }
 
 fn show(app: &AppHandle) {
@@ -556,7 +580,18 @@ fn analyze_png(bytes: &[u8]) -> R<Analysis> {
     let img = image::load_from_memory(bytes).map_err(s)?.to_rgb8();
     let codes = code::read_codes(&img).into_iter().map(|c| c.text).collect();
     let mut out = Analysis { lines: vec![], found: vec![], codes, ocr_error: None, install_command: None };
-    let boxes: Vec<TextBox> = match ocr::open(&ocr::OcrOptions::default()).and_then(|e| e.recognize(&img)) {
+    let mut options = ocr::OcrOptions::default();
+    #[cfg(target_os = "linux")]
+    if let Some(home) = std::env::var_os("HOME") {
+        let dir = PathBuf::from(home).join(".cache/modu-capture-ocr");
+        options.paddle = Some(ocr::PaddleFiles {
+            runtime: dir.join("libonnxruntime.so"),
+            det_model: dir.join("det.onnx"),
+            rec_model: dir.join("rec.onnx"),
+            rec_config: dir.join("rec.yml"),
+        });
+    }
+    let boxes: Vec<TextBox> = match ocr::open(&options).and_then(|e| e.recognize(&img)) {
         Ok(b) => b,
         Err(e) => {
             out.install_command = e.install_command();
