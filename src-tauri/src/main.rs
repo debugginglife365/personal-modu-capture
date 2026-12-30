@@ -5,7 +5,13 @@ mod history;
 mod netproxy;
 mod pin;
 
-use std::{borrow::Cow, io::Cursor, path::PathBuf, sync::Mutex, time::Duration};
+use std::{
+    borrow::Cow,
+    io::Cursor,
+    path::PathBuf,
+    sync::{atomic::{AtomicBool, Ordering}, Mutex},
+    time::Duration,
+};
 
 use image::{codecs::png, ImageEncoder, RgbaImage};
 use modu_redact::{code, detect, ocr, Confidence, TextBox};
@@ -13,7 +19,7 @@ use serde::Serialize;
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Emitter, Manager, PhysicalPosition, State, WindowEvent,
+    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
@@ -30,8 +36,22 @@ struct Shot {
     shortcuts: Mutex<Vec<(Shortcut, &'static str)>>,
     /// 마지막 캡처 때 보이던 창(모니터 기준 좌표, 앞에서 뒤 순서)
     windows: Mutex<Vec<WinRect>>,
-    /// 마지막 캡처 모니터의 왼쪽 위 좌표
+    /// 마지막 캡처 그림의 왼쪽 위 좌표
     origin: Mutex<(i32, i32)>,
+    /// 마우스가 있던 모니터(그림 기준 x, y, 폭, 높이). 안내 글을 여기에 띄운다
+    focus: Mutex<[i32; 4]>,
+    /// 여러 모니터를 덮은 선택 화면이면 그 위치와 크기, 그리고 되돌릴 창 크기
+    span: Mutex<Option<Span>>,
+    /// 스크롤 캡처 중 Esc
+    stop: AtomicBool,
+}
+
+#[derive(Clone, Copy)]
+struct Span {
+    at: (i32, i32),
+    size: (u32, u32),
+    before: PhysicalSize<u32>,
+    maximized: bool,
 }
 
 #[derive(Clone, Serialize)]
@@ -84,31 +104,92 @@ fn capture_inner(app: &AppHandle, mode: &str, delay: u64) -> R<()> {
         std::thread::sleep(Duration::from_millis(300));
     }
     std::thread::sleep(Duration::from_secs(delay));
-    let (img, origin) = grab(app)?;
-    *app.state::<Shot>().origin.lock().unwrap() = (origin.x, origin.y);
-    *app.state::<Shot>().windows.lock().unwrap() = list_windows(origin);
-    *app.state::<Shot>().png.lock().unwrap() = encode_png(&img)?;
-    if mode != "full" {
-        win.set_position(origin).map_err(s)?;
-        win.set_fullscreen(true).map_err(s)?;
-    } else {
+    let screens = folders::screens(app.clone());
+    let all = if mode == "full" { screens.full_all } else { screens.pick_all };
+    let shot = grab(app, all)?;
+    let state = app.state::<Shot>();
+    *state.origin.lock().unwrap() = (shot.origin.x, shot.origin.y);
+    *state.focus.lock().unwrap() = shot.focus;
+    *state.windows.lock().unwrap() = list_windows(shot.origin);
+    *state.png.lock().unwrap() = encode_png(&shot.image)?;
+    if mode == "full" {
         win.set_fullscreen(false).map_err(s)?;
+    } else if shot.spans {
+        let span = Span {
+            at: (shot.origin.x, shot.origin.y),
+            size: shot.image.dimensions(),
+            before: win.inner_size().map_err(s)?,
+            maximized: win.is_maximized().map_err(s)?,
+        };
+        *state.span.lock().unwrap() = Some(span);
+        cover(&win, span).map_err(s)?;
+    } else {
+        win.set_position(shot.origin).map_err(s)?;
+        win.set_fullscreen(true).map_err(s)?;
     }
     // 화면이 새 그림을 그린 뒤 show_ready를 부른다
     app.emit("captured", mode).map_err(s)
 }
 
-/// 커서가 있는 모니터의 그림과 왼쪽 위 좌표.
+/// 전체 화면은 모니터 하나만 덮으므로, 여러 대는 테두리 없는 창을 그 크기로 편다.
+fn cover(win: &tauri::WebviewWindow, span: Span) -> tauri::Result<()> {
+    win.set_fullscreen(false)?;
+    win.unmaximize()?;
+    win.set_decorations(false)?;
+    win.set_shadow(false)?;
+    win.set_resizable(false)?;
+    win.set_always_on_top(true)?;
+    // 배율이 다른 모니터로 옮기면 Windows가 크기를 바꾸므로 옮긴 뒤에 크기를 정한다
+    win.set_position(PhysicalPosition::new(span.at.0, span.at.1))?;
+    win.set_size(PhysicalSize::new(span.size.0, span.size.1))?;
+    win.set_position(PhysicalPosition::new(span.at.0, span.at.1))
+}
+
+struct Grab {
+    image: RgbaImage,
+    origin: PhysicalPosition<i32>,
+    focus: [i32; 4],
+    spans: bool,
+}
+
+/// all이 아니면 커서가 있는 모니터, all이면 모든 모니터를 배치 그대로 한 장에 담는다.
 #[cfg(not(target_os = "linux"))]
-fn grab(app: &AppHandle) -> R<(RgbaImage, PhysicalPosition<i32>)> {
+fn grab(app: &AppHandle, all: bool) -> R<Grab> {
     use xcap::Monitor;
     let cursor = app.cursor_position().map_err(s)?;
     let monitor = match Monitor::from_point(cursor.x as i32, cursor.y as i32) {
         Ok(m) => m,
         Err(_) => Monitor::all().map_err(s)?.into_iter().next().ok_or("no monitor")?,
     };
-    let origin = PhysicalPosition::new(monitor.x().map_err(s)?, monitor.y().map_err(s)?);
-    Ok((monitor.capture_image().map_err(s)?, origin))
+    let rect = |m: &Monitor| -> R<(i32, i32, i32, i32)> {
+        Ok((m.x().map_err(s)?, m.y().map_err(s)?, m.width().map_err(s)? as i32, m.height().map_err(s)? as i32))
+    };
+    let (mx, my, _, _) = rect(&monitor)?;
+    let monitors = if all { Monitor::all().map_err(s)? } else { Vec::new() };
+    if monitors.len() < 2 {
+        let image = monitor.capture_image().map_err(s)?;
+        let focus = [0, 0, image.width() as i32, image.height() as i32];
+        return Ok(Grab { image, origin: PhysicalPosition::new(mx, my), focus, spans: false });
+    }
+    let mut shots = Vec::new();
+    for m in &monitors {
+        let (x, y, _, _) = rect(m)?;
+        shots.push((x, y, m.capture_image().map_err(s)?));
+    }
+    let left = shots.iter().map(|(x, ..)| *x).min().unwrap_or(0);
+    let top = shots.iter().map(|(_, y, _)| *y).min().unwrap_or(0);
+    let right = shots.iter().map(|(x, _, i)| x + i.width() as i32).max().unwrap_or(0);
+    let bottom = shots.iter().map(|(_, y, i)| y + i.height() as i32).max().unwrap_or(0);
+    // 모니터가 없는 빈 곳은 검게 둔다
+    let mut image = RgbaImage::from_pixel((right - left) as u32, (bottom - top) as u32, image::Rgba([0, 0, 0, 255]));
+    let mut focus = [0, 0, right - left, bottom - top];
+    for (x, y, shot) in &shots {
+        image::imageops::replace(&mut image, shot, i64::from(x - left), i64::from(y - top));
+        if (*x, *y) == (mx, my) {
+            focus = [x - left, y - top, shot.width() as i32, shot.height() as i32];
+        }
+    }
+    Ok(Grab { image, origin: PhysicalPosition::new(left, top), focus, spans: true })
 }
 
 #[cfg(not(target_os = "linux"))]
@@ -131,7 +212,7 @@ fn list_windows(_: PhysicalPosition<i32>) -> Vec<WinRect> {
 }
 
 #[cfg(target_os = "linux")]
-fn grab(_: &AppHandle) -> R<(RgbaImage, PhysicalPosition<i32>)> {
+fn grab(_: &AppHandle, _: bool) -> R<Grab> {
     Err("Ubuntu 캡처는 아직 만들지 않았습니다".into())
 }
 
@@ -154,14 +235,46 @@ fn start_capture(app: AppHandle, mode: String, delay: u64) {
     capture(&app, mode, delay.min(30));
 }
 
-/// 선택한 영역을 아래로 스크롤하며 찍어 하나로 잇는다. 좌표는 직전 캡처(모니터) 기준.
+/// 스크롤이 실제로 겹쳐 이어지려면 필요한 최소 높이(화면 픽셀)
+const SCROLL_MIN: (u32, u32) = (40, 200);
+
+struct Scrolled {
+    image: RgbaImage,
+    /// 한 번도 이어 붙이지 못했다
+    single: bool,
+}
+
+#[cfg(windows)]
+fn move_cursor(x: i32, y: i32) -> R<()> {
+    // enigo의 절대 좌표는 주 모니터 기준이라 보조 모니터에서 엉뚱한 곳으로 간다
+    unsafe { windows::Win32::UI::WindowsAndMessaging::SetCursorPos(x, y) }.map_err(s)
+}
+
+#[cfg(all(not(windows), not(target_os = "linux")))]
+fn move_cursor(x: i32, y: i32) -> R<()> {
+    use enigo::{Coordinate, Enigo, Mouse, Settings};
+    Enigo::new(&Settings::default()).map_err(s)?.move_mouse(x, y, Coordinate::Abs).map_err(s)
+}
+
+/// 선택한 영역을 아래로 스크롤하며 찍어 하나로 잇는다. 좌표는 직전 캡처 그림 기준.
 #[cfg(not(target_os = "linux"))]
-fn scroll_stitch(app: &AppHandle, x: u32, y: u32, w: u32, h: u32) -> R<RgbaImage> {
-    use enigo::{Axis, Coordinate, Enigo, Mouse, Settings};
+fn scroll_stitch(app: &AppHandle, x: u32, y: u32, w: u32, h: u32) -> R<Scrolled> {
+    use enigo::{Axis, Enigo, Mouse, Settings};
     use xcap::Monitor;
     let origin = *app.state::<Shot>().origin.lock().unwrap();
     let (cx, cy) = (origin.0 + (x + w / 2) as i32, origin.1 + (y + h / 2) as i32);
     let monitor = Monitor::from_point(cx, cy).map_err(s)?;
+    // 선택이 모니터 밖으로 걸치면 가운데가 있는 모니터 안쪽만 쓴다
+    let (mx, my) = (monitor.x().map_err(s)?, monitor.y().map_err(s)?);
+    let (mw, mh) = (monitor.width().map_err(s)? as i32, monitor.height().map_err(s)? as i32);
+    let left = (origin.0 + x as i32 - mx).max(0);
+    let top = (origin.1 + y as i32 - my).max(0);
+    let right = (origin.0 + (x + w) as i32 - mx).min(mw);
+    let bottom = (origin.1 + (y + h) as i32 - my).min(mh);
+    let (x, y, w, h) = (left as u32, top as u32, (right - left).max(0) as u32, (bottom - top).max(0) as u32);
+    if w < SCROLL_MIN.0 || h < SCROLL_MIN.1 {
+        return Err("영역을 더 크게 선택하세요".into());
+    }
     let grab = || -> R<RgbaImage> {
         let img = monitor.capture_image().map_err(s)?;
         if x + w > img.width() || y + h > img.height() {
@@ -170,43 +283,97 @@ fn scroll_stitch(app: &AppHandle, x: u32, y: u32, w: u32, h: u32) -> R<RgbaImage
         Ok(image::imageops::crop_imm(&img, x, y, w, h).to_image())
     };
     let mut mouse = Enigo::new(&Settings::default()).map_err(s)?;
-    mouse.move_mouse(cx, cy, Coordinate::Abs).map_err(s)?;
+    move_cursor(mx + (x + w / 2) as i32, my + (y + h / 2) as i32)?;
     std::thread::sleep(Duration::from_millis(400));
     let mut stitcher = modu_stitch::Stitcher::new(grab()?);
+    // 낮은 영역은 한 칸씩 내려야 앞 화면과 겹친다
+    let notches = if h >= 500 { 2 } else { 1 };
+    let mut moved = false;
+    let stopped = || app.state::<Shot>().stop.load(Ordering::Relaxed);
     // 끝에 닿으면 멈춘다. 끝없는 화면을 위해 횟수와 높이를 제한한다
-    for _ in 0..60 {
-        mouse.scroll(2, Axis::Vertical).map_err(s)?;
-        std::thread::sleep(Duration::from_millis(450));
-        if !stitcher.push(grab()?) || stitcher.height() > 20_000 {
+    for _ in 0..120 {
+        if stopped() || stitcher.height() > 20_000 {
             break;
         }
+        mouse.scroll(notches, Axis::Vertical).map_err(s)?;
+        std::thread::sleep(Duration::from_millis(450));
+        if !stitcher.push(grab()?) {
+            // 부드러운 스크롤이나 늦게 그리는 화면은 조금 더 기다려 본다
+            std::thread::sleep(Duration::from_millis(600));
+            if !stitcher.push(grab()?) {
+                break;
+            }
+        }
+        moved = true;
     }
-    Ok(stitcher.finish())
+    Ok(Scrolled { single: !moved, image: stitcher.finish() })
 }
 
 #[cfg(target_os = "linux")]
-fn scroll_stitch(_: &AppHandle, _: u32, _: u32, _: u32, _: u32) -> R<RgbaImage> {
+fn scroll_stitch(_: &AppHandle, _: u32, _: u32, _: u32, _: u32) -> R<Scrolled> {
     Err("Ubuntu 스크롤 캡처는 아직 만들지 않았습니다".into())
 }
 
+/// 찍는 동안 보이는 안내 창. 내용 보호를 켜서 캡처에는 담기지 않는다.
+fn progress_window(app: &AppHandle, lang: &str) {
+    let Ok(Some(monitor)) = app.cursor_position().and_then(|c| app.monitor_from_point(c.x, c.y)) else { return };
+    let area = monitor.work_area();
+    let scale = monitor.scale_factor();
+    let width = (340.0 * scale) as i32;
+    let url = WebviewUrl::App(format!("progress.html#{lang}").into());
+    let Ok(win) = WebviewWindowBuilder::new(app, "progress", url)
+        .inner_size(340.0, 56.0)
+        .decorations(false)
+        .resizable(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .focused(false)
+        .content_protected(true)
+        .visible(false)
+        .build()
+    else {
+        return;
+    };
+    let at = PhysicalPosition::new(area.position.x + area.size.width as i32 - width - 16, area.position.y + 16);
+    let _ = win.set_position(at);
+    let _ = win.set_ignore_cursor_events(true);
+    let _ = win.show();
+}
+
 #[tauri::command]
-async fn scroll_capture(app: AppHandle, x: u32, y: u32, w: u32, h: u32) -> R<()> {
-    if w < 40 || h < 80 {
-        return Err("영역을 더 크게 선택하세요".into());
-    }
+async fn scroll_capture(app: AppHandle, x: u32, y: u32, w: u32, h: u32, lang: String) -> R<()> {
+    let state = app.state::<Shot>();
+    state.stop.store(false, Ordering::Relaxed);
     app.get_webview_window("main").ok_or("no window")?.hide().map_err(s)?;
+    let esc: Shortcut = "Escape".parse().map_err(s)?;
+    let _ = app.global_shortcut().register(esc);
+    // 찍는 동안 단축키로 새 캡처가 끼어들지 않게 한다
+    *state.busy.lock().unwrap() = true;
+    progress_window(&app, if lang == "en" { "en" } else { "ko" });
     let worker = app.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
         std::thread::sleep(Duration::from_millis(400));
-        encode_png(&scroll_stitch(&worker, x, y, w, h)?)
+        let shot = scroll_stitch(&worker, x, y, w, h)?;
+        Ok::<_, String>((encode_png(&shot.image)?, shot.single))
     })
     .await
-    .map_err(s)?;
+    .map_err(s)
+    .and_then(|r| r);
+    let _ = app.global_shortcut().unregister(esc);
+    if let Some(win) = app.get_webview_window("progress") {
+        let _ = win.destroy();
+    }
+    *state.busy.lock().unwrap() = false;
     match result {
-        Ok(png) => {
-            *app.state::<Shot>().png.lock().unwrap() = png;
-            app.emit("captured", "full").map_err(s)
+        Ok((png, single)) => {
+            *state.png.lock().unwrap() = png;
+            app.emit("captured", "full").map_err(s)?;
+            if single {
+                app.emit("scroll-single", ()).map_err(s)?;
+            }
+            Ok(())
         }
+        // 창을 숨긴 채 끝나면 아무 일도 없었던 것처럼 보인다
         Err(e) => {
             show(&app);
             Err(e)
@@ -220,8 +387,18 @@ fn shot_windows(state: State<Shot>) -> Vec<WinRect> {
 }
 
 #[tauri::command]
+fn shot_focus(state: State<Shot>) -> [i32; 4] {
+    *state.focus.lock().unwrap()
+}
+
+#[tauri::command]
 fn show_ready(app: AppHandle) {
     show(&app);
+    // 숨긴 창에 준 크기는 띄울 때 바뀔 수 있어 한 번 더 편다
+    let span = *app.state::<Shot>().span.lock().unwrap();
+    if let (Some(span), Some(win)) = (span, app.get_webview_window("main")) {
+        let _ = cover(&win, span);
+    }
 }
 
 #[tauri::command]
@@ -279,6 +456,21 @@ fn leave_overlay(app: AppHandle, hide: bool) -> R<()> {
     let win = app.get_webview_window("main").ok_or("no window")?;
     // 전체 화면을 푸는 동작이 숨긴 창을 다시 띄우므로, 먼저 풀고 숨긴다
     win.set_fullscreen(false).map_err(s)?;
+    if let Some(span) = app.state::<Shot>().span.lock().unwrap().take() {
+        win.set_always_on_top(false).map_err(s)?;
+        win.set_resizable(true).map_err(s)?;
+        win.set_shadow(true).map_err(s)?;
+        win.set_decorations(true).map_err(s)?;
+        win.set_size(span.before).map_err(s)?;
+        fit_to_work_area(&win).map_err(s)?;
+        if span.maximized {
+            win.maximize().map_err(s)?;
+        }
+        if hide {
+            win.hide().map_err(s)?;
+        }
+        return Ok(());
+    }
     // 숨길 때도 자리를 잡아 둔다. 다시 띄울 때 작업 표시줄에 가리지 않는다
     fit_to_work_area(&win).map_err(s)?;
     if hide {
@@ -525,6 +717,10 @@ fn main() {
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, shortcut, event| {
                     if event.state() == ShortcutState::Pressed {
+                        if shortcut.mods.is_empty() && shortcut.key == tauri_plugin_global_shortcut::Code::Escape {
+                            app.state::<Shot>().stop.store(true, Ordering::Relaxed);
+                            return;
+                        }
                         let action = app.state::<Shot>().shortcuts.lock().unwrap().iter().find(|(k, _)| k == shortcut).map(|(_, a)| *a);
                         if let Some(action) = action {
                             capture(app, action, 0);
@@ -539,6 +735,9 @@ fn main() {
             start_capture,
             show_ready,
             shot_windows,
+            shot_focus,
+            folders::screens,
+            folders::set_screens,
             scroll_capture,
             folders::name_rule,
             folders::set_name_rule,

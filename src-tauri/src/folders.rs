@@ -17,6 +17,8 @@ struct Config {
     history: Option<PathBuf>,
     name: Option<String>,
     hotkeys: Option<std::collections::HashMap<String, String>>,
+    full_all: Option<bool>,
+    pick_all: Option<bool>,
 }
 
 fn config_path(app: &AppHandle) -> R<PathBuf> {
@@ -76,6 +78,29 @@ pub fn save_hotkeys(app: &AppHandle, keys: std::collections::HashMap<String, Str
     let mut config = load(app);
     config.hotkeys = Some(keys);
     fs::write(config_path(app)?, serde_json::to_vec_pretty(&config).map_err(s)?).map_err(s)
+}
+
+/// 모니터가 여러 대일 때 찍는 범위
+#[derive(Serialize)]
+pub struct Screens {
+    /// 전체 캡처에 모든 모니터를 담는다(기본: 마우스가 있는 모니터)
+    pub full_all: bool,
+    /// 영역·창·스크롤 선택을 모든 모니터에서 한다(기본)
+    pub pick_all: bool,
+}
+
+#[tauri::command]
+pub fn screens(app: AppHandle) -> Screens {
+    let c = load(&app);
+    Screens { full_all: c.full_all.unwrap_or(false), pick_all: c.pick_all.unwrap_or(true) }
+}
+
+#[tauri::command]
+pub fn set_screens(app: AppHandle, full_all: bool, pick_all: bool) -> R<()> {
+    let mut config = load(&app);
+    config.full_all = Some(full_all);
+    config.pick_all = Some(pick_all);
+    fs::write(config_path(&app)?, serde_json::to_vec_pretty(&config).map_err(s)?).map_err(s)
 }
 
 #[derive(Serialize)]
