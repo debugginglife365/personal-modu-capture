@@ -3,6 +3,7 @@
 mod folders;
 mod history;
 mod netproxy;
+mod pdf;
 mod pin;
 
 use std::{
@@ -736,6 +737,7 @@ fn main() {
             show_ready,
             shot_windows,
             shot_focus,
+            pdf::send_pdf,
             folders::screens,
             folders::set_screens,
             scroll_capture,

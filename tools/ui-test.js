@@ -150,6 +150,8 @@ const check = (name, ok, extra = '') => { if (!ok) failed++; console.log(ok ? 'P
   await key('Escape'); await p.click('[data-panel=ocr]'); await key('Escape');
   await p.click('#bar [data-act=pin]'); await p.waitForTimeout(100);
   check('pin', await p.evaluate(() => calls.some(x => x[0] === 'pin_open' && x[1] > 1000)));
+  await p.click('[data-popup=pdfmenu]'); await shot('pdfmenu'); await p.click('[data-act=pdfadd]'); await p.waitForTimeout(150);
+  check('send to pdf', await p.evaluate(() => calls.some(x => x[0] === 'send_pdf' && x[1] > 1000)));
   await p.click('[data-act=settings]'); await shot('settings2'); await p.click('[data-act=pickhist]'); await p.click('[data-act=opensave]'); await p.waitForTimeout(100);
   check('folder change/open', await p.evaluate(() => calls.some(x => x[0] === 'folder_pick' && x[1].kind === 'history') && calls.some(x => x[0] === 'folder_open' && x[1].kind === 'save')));
   await key('Escape');

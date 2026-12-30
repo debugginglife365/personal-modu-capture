@@ -146,3 +146,5 @@ body:not(.has-shot) #top .popup-wrap.edit{display:none}
 .custom:hover .delcolor{display:grid}
 .delcolor svg{width:9px;height:9px}
 @media(max-width:900px){#commonopts .widthrow>span,#textbar>span{display:none}#commonopts{gap:5px}#commonopts #colors{gap:4px}#commonopts .swatch{width:18px;height:18px}#commonopts .widthrow input{width:64px}.toolgroup{padding:0 2px;gap:0}.grouptrigger{width:40px}}
+
+#pdfmenu { right: 0; left: auto; }
