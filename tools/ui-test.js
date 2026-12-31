@@ -72,6 +72,15 @@ const check = (name, ok, extra = '') => { if (!ok) failed++; console.log(ok ? 'P
   let s = await state(); check('region crop', s.size[0] === 960, JSON.stringify(s.size));
   await capture('full'); await p.waitForTimeout(200);
   s = await state(); check('full', s.size[0] === 1600, JSON.stringify(s.size));
+  const copies = () => p.evaluate(() => calls.filter(x => x[0] === 'copy_image').length);
+  check('auto copy on by default (region + full)', await copies() === 2, String(await copies()));
+  await p.click('[data-act=settings]'); await p.click('[data-autocopy="0"]'); await shot('settings-autocopy'); await p.keyboard.press('Escape');
+  await capture('full'); await p.waitForTimeout(200);
+  check('auto copy off', await copies() === 2, String(await copies()));
+  await p.click('[data-act=settings]'); await p.click('[data-autocopy="1"]'); await p.keyboard.press('Escape');
+  await capture('full'); await p.waitForTimeout(200);
+  check('auto copy back on', await copies() === 3, String(await copies()));
+  await p.evaluate(() => { calls.length = 0; });
   const box = await p.locator('#canvas').boundingBox();
   const at = (fx, fy) => [box.x + box.width * fx, box.y + box.height * fy];
   const key = k => p.keyboard.press(k);
